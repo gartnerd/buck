@@ -1,0 +1,4 @@
+node_modules/
+models/
+ai_learning_data.json
+*.log

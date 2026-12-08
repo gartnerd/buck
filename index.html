@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buck Card Game</title>
+    <script src="./vue.global.prod.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            overflow: auto;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+
+        .pulse-animation {
+            animation: pulse 1.2s ease-in-out infinite;
+        }
+
+        @keyframes slideToCenter {
+            from {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .card-entering {
+            animation: slideToCenter 0.3s ease-out;
+        }
+
+        @keyframes popupAppear {
+            0% {
+                opacity: 0;
+                transform: scale(0.7) translateY(-20px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes overlayFade {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes shine {
+            0% {
+                left: -100%;
+            }
+            100% {
+                left: 100%;
+            }
+        }
+
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: overlayFade 0.3s ease-out;
+        }
+
+        .popup-content {
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+            border: 3px solid #eab308;
+            border-radius: 20px;
+            padding: clamp(14px, 3vh, 28px);
+            max-width: 600px;
+            max-height: calc(100vh - 24px);
+            max-height: calc(100dvh - 24px);
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(234, 179, 8, 0.3);
+            animation: popupAppear 0.3s ease-out;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .popup-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            animation: shine 2s infinite;
+            pointer-events: none;
+        }
+
+        .popup-header, .popup-actions, .popup-content > .popup-button {
+            flex: 0 0 auto;
+        }
+
+        .popup-header {
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        .popup-title {
+            font-size: clamp(18px, 4vh, 28px);
+            font-weight: bold;
+            color: #fbbf24;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            margin-bottom: 4px;
+        }
+
+        .popup-subtitle {
+            font-size: 18px;
+            color: #d1d5db;
+            font-style: italic;
+        }
+
+        .popup-body {
+            color: white;
+            font-size: 16px;
+            line-height: 1.45;
+            min-height: 0;
+            overflow: auto;
+            overscroll-behavior: contain;
+            margin-bottom: 12px;
+        }
+
+        .popup-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .popup-actions .popup-button {
+            flex: 1 1 135px;
+            width: auto;
+        }
+
+        .popup-content .popup-button {
+            min-height: 44px;
+            padding: 8px 12px;
+            font-size: 16px;
+        }
+
+        .popup-note {
+            text-align: center;
+            color: #d1d5db;
+        }
+
+        .partner-summary {
+            display: none;
+        }
+
+        @media (max-width: 1100px), (max-height: 780px), (pointer: coarse) {
+            .partner-popup {
+                max-width: 360px;
+                padding: 18px;
+            }
+
+            .partner-popup .popup-header { margin-bottom: 8px; }
+            .partner-popup .popup-title { margin-bottom: 0; font-size: 20px; }
+            .partner-popup .popup-subtitle, .partner-popup .popup-body { display: none; }
+
+            .partner-summary {
+                display: block;
+                margin-bottom: 12px;
+            }
+        }
+
+        .partnership-display {
+            background: rgba(16, 185, 129, 0.15);
+            border: 2px solid #10b981;
+            border-radius: 12px;
+            padding: 8px;
+            margin: 10px 0;
+        }
+
+        .team-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin: 5px 0;
+        }
+
+        .team-info .player-badge { padding: 6px; font-size: 14px; justify-content: center; flex-wrap: wrap; }
+
+        .player-badge {
+            background: #374151;
+            border: 2px solid #10b981;
+            border-radius: 10px;
+            padding: 12px 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vs-text {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ef4444;
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+            text-align: center;
+        }
+
+        .queen-display {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .queen-card {
+            background: white;
+            border: 3px solid #1f2937;
+            border-radius: 10px;
+            padding: 4px 8px;
+            font-size: 30px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            min-width: 58px;
+            text-align: center;
+        }
+
+        .popup-button {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .popup-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .popup-button:active {
+            transform: translateY(0);
+        }
+
+        .announcement-text {
+            text-align: center;
+            font-size: 20px;
+            color: #fbbf24;
+            font-weight: bold;
+            margin-bottom: 6px;
+        }
+
+        .final-scores {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .solo-overlay { z-index: 1000; }
+        .solo-dialog { max-width: 500px; }
+        .solo-dialog .popup-actions { flex-direction: column; }
+        .solo-dialog .popup-actions .popup-button { flex: none; width: 100%; }
+
+        .card {
+            position: relative;
+            width: 64px;
+            height: 96px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px;
+            transition: all 0.15s ease-out;
+            user-select: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card.clickable {
+            cursor: pointer;
+        }
+
+        .card.clickable:hover {
+            transform: translateY(-8px) scale(1.05);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .hand-card {
+            font: inherit;
+            color: inherit;
+        }
+
+        .round-result {
+            position: absolute;
+            z-index: 2100;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: max-content;
+            max-width: calc(100% - 24px);
+            padding: 10px 16px;
+            border: 2px solid #eab308;
+            border-radius: 10px;
+            background: #1f2937;
+            color: white;
+            text-align: center;
+            overflow-wrap: anywhere;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+
+        .round-result button {
+            margin-top: 8px;
+            min-height: 44px;
+        }
+
+        .round-result strong {
+            display: block;
+            margin: 2px 0;
+            color: #fbbf24;
+        }
+
+        .round-result-points {
+            list-style: none;
+            padding: 0;
+            margin: 6px 0 0;
+        }
+
+        .round-result-points li {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 12px;
+            text-align: left;
+        }
+
+        .black-queens-badge {
+            display: inline-block;
+            margin-inline-start: 4px;
+            padding: 0 5px;
+            border-radius: 4px;
+            background: #fbbf24;
+            color: #1f2937;
+            font-size: 0.8em;
+            white-space: nowrap;
+        }
+
+        .card.unplayable {
+            opacity: 0.45;
+        }
+
+        .card.leading-card {
+            outline: 3px solid #fbbf24;
+            outline-offset: 2px;
+        }
+
+        .table-menu {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            background: #215f3d;
+            color: white;
+        }
+
+        .table-menu-card {
+            display: grid;
+            gap: 14px;
+            width: min(440px, 100%);
+            padding: 28px;
+            border: 1px solid #68745c;
+            border-radius: 12px;
+            background: #1f2937;
+        }
+
+        .ready-banner {
+            display: grid;
+            gap: 8px;
+            padding: 14px;
+            border: 1px solid #a68412;
+            border-radius: 8px;
+            background: #374151;
+        }
+
+        .ready-banner h2 {
+            font-size: 18px;
+            color: #fde68a;
+        }
+
+        .lobby-seats {
+            list-style: none;
+            display: grid;
+            gap: 6px;
+        }
+
+        .lobby-seats li {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            overflow-wrap: anywhere;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #374151;
+        }
+
+        .lobby-name {
+            display: grid;
+            gap: 4px;
+        }
+
+        .lobby-name input {
+            min-width: 0;
+            padding: 8px;
+            border: 1px solid #9ca3af;
+            border-radius: 6px;
+            background: #111827;
+            color: white;
+            font: inherit;
+        }
+
+        .seat-display-name {
+            max-width: 8ch;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .self-display-name { max-width: min(18ch, 42vw); }
+
+        .table-status, .popup-content {
+            overflow-wrap: anywhere;
+        }
+
+        #table-invite {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .beginner-controls {
+            position: relative;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .beginner-button {
+            border: 1px solid #6b7280;
+            border-radius: 6px;
+            padding: 7px 12px;
+            background: #374151;
+            color: white;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .beginner-button[aria-pressed="true"] {
+            background: #eab308;
+            color: #1f2937;
+            border-color: #eab308;
+        }
+
+        .beginner-button:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+
+        .table-detail-anchor { position: relative; z-index: 159; }
+
+        .last-trick-panel {
+            position: absolute;
+            top: 8px;
+            right: max(12px, calc(50% - 350px));
+            z-index: 150;
+            width: min(280px, 90vw);
+            padding: 12px;
+            border: 1px solid #6b7280;
+            border-radius: 8px;
+            background: #1f2937;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .last-trick-cards {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 0;
+            list-style: none;
+        }
+
+        .last-trick-cards li {
+            flex: 1;
+            padding: 4px;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            background: white;
+            color: #1f2937;
+            text-align: center;
+        }
+
+        .last-trick-cards .trick-winner {
+            border-color: #fbbf24;
+        }
+
+        .hand-guidance {
+            color: #fef3c7;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 20px;
+            text-align: center;
+        }
+
+        .suit-counter {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 10px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: #1f2937;
+            color: white;
+            font-size: 12px;
+        }
+
+        .suit-counter strong {
+            color: #fbbf24;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card.face-up {
+            background: white;
+            border: 2px solid #d1d5db;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+
+        .card.face-down {
+            background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
+            border: 2px solid #3b82f6;
+        }
+
+        .card-rank {
+            font-size: var(--card-rank-size, 18px);
+            font-weight: bold;
+            width: 100%;
+            line-height: 1;
+        }
+
+        .card-suit {
+            font-family: Arial, sans-serif;
+            font-size: var(--card-suit-size, 28px);
+            font-variant-emoji: text;
+            line-height: 1;
+        }
+
+        .card-rank-bottom {
+            font-size: var(--card-rank-size, 18px);
+            font-weight: bold;
+            width: 100%;
+            line-height: 1;
+            transform: rotate(180deg);
+        }
+
+        .card-back-border {
+            position: absolute;
+            inset: 4px;
+            border: 1px solid #60a5fa;
+            border-radius: 6px;
+            opacity: 0.5;
+        }
+
+        .card-back-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #93c5fd;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .dealer-badge {
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 16px;
+            background: #eab308;
+            border: 3px solid #ca8a04;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: bold;
+            color: #1f2937;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .right-dealer-badge {
+            top: calc(var(--side-seat-card-height, 96px) / 2);
+            right: calc(-1 * var(--side-seat-card-gap, 40px));
+            transform: translateY(-50%);
+        }
+
+        .hover-highlight {
+            position: absolute;
+            inset: -2px;
+            border: 3px solid #eab308;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+
+        .red-suit {
+            color: #dc2626;
+        }
+
+        .black-suit {
+            color: #1f2937;
+        }
+
+        .partnership-highlight {
+            position: absolute;
+            border: 3px solid #10b981;
+            border-radius: 20px;
+            pointer-events: none;
+            animation: partnerPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes partnerPulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+        }
+
+        .winning-glow {
+            position: absolute;
+            inset: -4px;
+            border: 4px solid #fbbf24;
+            border-radius: 12px;
+            pointer-events: none;
+            animation: winGlow 0.5s ease-in-out;
+            box-shadow: 0 0 20px #fbbf24;
+        }
+
+        @keyframes winGlow {
+            0% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .stats-panel {
+            background: rgba(31, 41, 55, 0.95);
+            border: 2px solid #374151;
+            border-radius: 8px;
+            padding: 12px;
+            color: white;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .stats-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .stats-panel::-webkit-scrollbar-track {
+            background: #1f2937;
+            border-radius: 3px;
+        }
+
+        .stats-panel::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 3px;
+        }
+
+        .trick-history-item {
+            padding: 6px;
+            margin: 4px 0;
+            background: rgba(55, 65, 81, 0.5);
+            border-radius: 4px;
+            border-left: 3px solid #6b7280;
+        }
+
+        .trick-history-item.won {
+            border-left-color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .points-display {
+            display: inline-block;
+            background: #374151;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: bold;
+            color: #fbbf24;
+        }
+
+        .table-shell {
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, #2d7a4f, #1a5c3a);
+        }
+
+        .table-top, .table-title-group {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .table-top {
+            justify-content: space-between;
+            padding: 15px;
+            background: #1f2937;
+            color: white;
+        }
+
+        .table-title-group h1 { font-size: 24px; }
+        .mobile-tools, .compact-panel-close, .compact-count { display: none; }
+        .rules-button { display: none; }
+
+        @media (min-width: 601px) and (any-hover: hover) and (any-pointer: fine) {
+            .rules-button { display: inline-block; }
+        }
+
+        .rules-dialog {
+            width: min(900px, calc(100% - 32px));
+            margin: auto;
+            padding: 16px;
+            border: 2px solid #eab308;
+            border-radius: 12px;
+            background: #1f2937;
+            color: white;
+        }
+
+        .rules-dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+
+        .rules-dialog-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .rules-dialog iframe {
+            display: block;
+            width: 100%;
+            height: min(65vh, 620px);
+            height: min(65dvh, 620px);
+            border: 0;
+            border-radius: 6px;
+            background: white;
+        }
+
+        .table-tools {
+            position: relative;
+            background: #1f2937;
+            color: white;
+            padding: 12px;
+            border-bottom: 1px solid #374151;
+            z-index: 160;
+        }
+
+        .table-tool-row, .table-tool-buttons {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .table-tool-row { gap: 12px 20px; }
+
+        .playing-area { flex: 1; position: relative; padding: 20px; display: flex; gap: 20px; }
+        .board {
+            --trick-size: 350px;
+            --top-seat-space: 168px;
+            --hand-space: 200px;
+            --board-min-height: calc(var(--top-seat-space) + var(--hand-space) + 232px);
+            --trick-center: calc((100% + var(--top-seat-space) - var(--hand-space)) / 2);
+            --trick-diameter: clamp(220px, calc(var(--board-height, var(--board-min-height)) - var(--top-seat-space) - var(--hand-space) - 12px), var(--trick-size));
+            --side-seat-gap: 24px;
+            --side-seat-room: 188px;
+            --side-seat-offset: min(calc(50% + var(--trick-diameter) / 2 + var(--side-seat-gap)), calc(100% - var(--side-seat-room)));
+            flex: 1;
+            position: relative;
+            min-width: 0;
+            min-height: var(--board-min-height);
+        }
+        .seat { position: absolute; }
+        .seat[data-position="1"] { top: 20px; left: 50%; transform: translateX(-50%); }
+        .seat[data-position="2"], .seat[data-position="4"] {
+            top: var(--trick-center);
+            transform: translateY(-50%);
+        }
+        .seat[data-position="2"] { left: var(--side-seat-offset); }
+        .seat[data-position="4"] { right: var(--side-seat-offset); }
+
+        .trick-area {
+            position: absolute;
+            top: var(--trick-center);
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: var(--trick-diameter);
+            height: var(--trick-diameter);
+            border-radius: 50%;
+            border: 4px dashed #2d7a4f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(45, 122, 79, 0.1);
+        }
+
+        .trick-play { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .trick-area .card {
+            --trick-card-height: clamp(48px, calc(96px - (350px - var(--trick-diameter)) * 0.36), 96px);
+            --card-rank-size: clamp(10px, calc(var(--trick-card-height) * 0.205), 18px);
+            --card-suit-size: clamp(14px, calc(var(--trick-card-height) * 0.29), 28px);
+            width: clamp(38px, calc(var(--trick-diameter) * 0.182), 64px);
+            height: var(--trick-card-height);
+        }
+        .trick-points {
+            width: clamp(42px, calc(var(--trick-diameter) * 0.20), 70px);
+            height: clamp(42px, calc(var(--trick-diameter) * 0.20), 70px);
+        }
+        .trick-play[data-position="1"] { top: 10px; left: 50%; transform: translateX(-50%); }
+        .trick-play[data-position="2"] { right: 10px; top: 50%; transform: translateY(-50%); }
+        .trick-play[data-position="3"] { bottom: 10px; left: 50%; transform: translateX(-50%); }
+        .trick-play[data-position="4"] { left: 10px; top: 50%; transform: translateY(-50%); }
+        .hand-area { position: absolute; bottom: 0; left: 0; right: 0; height: var(--hand-space); }
+        .hand-cards { display: flex; gap: 8px; }
+        .hand-info { display: flex; align-items: center; gap: 20px; }
+
+        @media (max-width: 1100px), (pointer: coarse) and (max-height: 900px) {
+            .table-menu { min-height: 100dvh; }
+            .playing-area { padding: 12px; }
+            .board {
+                --trick-size: 280px;
+                --top-seat-space: 160px;
+                --hand-space: 180px;
+                --side-seat-gap: 16px;
+                --side-seat-room: 166px;
+                --side-seat-card-gap: 20px;
+                --side-seat-card-height: 76px;
+            }
+            .seat[data-position="1"] { top: 12px; }
+            .seat .card { width: 52px; height: var(--side-seat-card-height); }
+            .trump-panel {
+                position: absolute;
+                right: 12px;
+                top: 12px;
+                z-index: 170;
+                max-height: 80dvh;
+                overflow: auto;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .board { --trick-size: clamp(220px, calc(100vw - 385px), 240px); }
+        }
+
+        @media (max-width: 600px) {
+            .table-top { padding: 6px 10px; gap: 4px; }
+            .table-title-group h1 { font-size: 18px; }
+            .table-score { display: none !important; }
+            .mobile-tools { display: inline-block; }
+            .table-tools { display: none; }
+            .table-tools.is-open { display: block; }
+            .table-tools button, .table-top button { min-height: 44px; }
+            .compact-panel-close { display: block; width: 100%; min-height: 44px; margin-top: 8px; }
+            .table-top .beginner-controls { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+            .table-status { padding: 7px !important; font-size: 13px !important; }
+            .last-trick-panel { right: auto; left: 50%; transform: translateX(-50%); }
+            .playing-area { padding: 6px 6px max(6px, env(safe-area-inset-bottom)); }
+            .board {
+                min-height: 0;
+                display: grid;
+                grid-template: "north north north" auto "west trick east" minmax(188px, 1fr) "hand hand hand" auto
+                    / minmax(50px, 1fr) minmax(182px, 210px) minmax(50px, 1fr);
+                align-items: center;
+                gap: 3px 4px;
+            }
+            .board .seat { position: relative; inset: auto; transform: none; }
+            .seat[data-position="1"] { grid-area: north; justify-self: center; }
+            .seat[data-position="2"] { grid-area: east; justify-self: start; }
+            .seat[data-position="4"] { grid-area: west; justify-self: end; }
+            .seat .player-card-stack, .table-instructions, .hand-sort-hint { display: none !important; }
+            .seat .player-badge { gap: 2px !important; padding: 5px !important; font-size: 11px !important; }
+            .seat:not([data-position="1"]) .player-badge { flex-direction: column !important; }
+            .seat-display-name { max-width: min(8ch, 12vw); }
+            .player-badge .points-display { font-size: 10px; padding: 2px 4px; }
+            .compact-count { display: inline; }
+            .trick-area {
+                grid-area: trick;
+                position: relative;
+                inset: auto;
+                transform: none;
+                width: 100%;
+                height: 188px;
+                border-width: 2px;
+            }
+            .trick-play { gap: 2px; }
+            .trick-play[data-position="1"] { top: 4px; }
+            .trick-play[data-position="2"] { right: 4px; }
+            .trick-play[data-position="3"] { bottom: 4px; }
+            .trick-play[data-position="4"] { left: 4px; }
+            .trick-area .card { width: 38px; height: 48px; }
+            .trick-area .card-rank, .trick-area .card-suit { font-size: 14px; line-height: 1; }
+            .trick-area .card-rank-bottom { display: none; }
+            .trick-area .trick-label { padding: 2px 5px !important; font-size: 9px !important; }
+            .trick-area .trick-points { width: 46px !important; height: 46px !important; }
+            .trick-area .trick-points div:first-child { font-size: 15px !important; }
+            .trick-area .trick-points div:last-child { font-size: 7px !important; }
+            .hand-area { grid-area: hand; position: relative; height: auto; margin-top: 2px; }
+            .hand-area .hand-body { gap: 6px !important; }
+            .hand-cards {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(44px, 57px));
+                justify-content: center;
+                gap: 5px;
+                width: 100%;
+                min-height: 65px;
+            }
+            .hand-card { width: 100%; height: 65px; }
+            .hand-card .card-rank, .hand-card .card-rank-bottom { font-size: 13px; line-height: 1; }
+            .hand-card .card-suit { font-size: 20px; }
+            .hand-info { flex-wrap: wrap; justify-content: center; gap: 4px; }
+            .hand-info .suit-counter { justify-content: center; padding: 4px 6px; }
+        }
+
+        @media (hover: none) {
+            .card.clickable:hover { transform: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script type="module">
+        const { createApp } = Vue;
+        const boardSizeObserver = new ResizeObserver(entries => {
+            for (const {target, contentRect} of entries) {
+                target.style.setProperty('--board-height', `${contentRect.height}px`);
+            }
+        });
+        const multiplayerOptions = {
+            'human-2': '2 humans + 2 AI',
+            'human-3': '3 humans + 1 AI',
+            human: '4 humans'
+        };
+        const phoneToolsQuery = window.matchMedia('(max-width: 600px)');
+
+        createApp({
+            directives: {
+                boardSize: {
+                    mounted(board) { boardSizeObserver.observe(board); },
+                    unmounted(board) { boardSizeObserver.unobserve(board); }
+                }
+            },
+            data() {
+                return {
+                    playerId: 3,
+                    tableMode: null,
+                    displayName: '',
+                    playerNames: {},
+                    multiplayerOptions,
+                    humanSeats: [3],
+                    seatSession: null,
+                    connectedSeats: [],
+                    readySeats: [],
+                    openingLeader: null,
+                    tableStarted: false,
+                    tableFinished: false,
+                    joinPending: false,
+                    lobbyMessage: '',
+                    pendingMode: null,
+                    reconnectTimer: null,
+                    retryDelay: 750,
+                    hiddenAt: null,
+                    showTableTools: false,
+                    compactTableTools: phoneToolsQuery.matches,
+                    ws: null,
+                    connected: false,
+                    myHand: [],
+                    remainingSuitCounts: null,
+                    centerCards: [],
+                    statusMessage: 'Connecting to server...',
+                    isMyTurn: false,
+                    waitingForSoloDecision: false,
+                    currentDealer: 1,
+                    playerCardCounts: {1: 8, 2: 8, 3: 8, 4: 8},
+                    playerStars: {1: 0, 2: 0, 3: 0, 4: 0},
+                    lastTrick: null,
+                    roundPoints: {1: 0, 2: 0, 3: 0, 4: 0},
+                    currentTrickWinner: null,
+                    partnerships: null,
+                    showStats: false,
+                    aiSpeed: 1000,
+                    gamePaused: false,
+                    blackQueensPlayed: { QC: null, QS: null },
+                    showAISoloPopup: false,
+                    aiSoloPlayer: null,
+                    aiSoloDecision: null,
+                    showEndgamePopup: false,
+                    endgameTeams: null,
+                    endgameActive: false,
+                    showGameOverPopup: false,
+                    buckedPlayer: null,
+                    showPartnerFoundPopup: false,
+                    partnerFoundSoloPlayer: null,
+                    partnerFoundPartner: null,
+                    showRoundPoints: true,
+                    showTrumpGuide: false,
+                    beginnerMode: false,
+                    roundResult: null,
+                    showLastTrick: false,
+                    playerPositionMap: {1: 1, 2: 2, 3: 3, 4: 4}
+                };
+            },
+            mounted() {
+                try {
+                    this.beginnerMode = localStorage.getItem('buck.beginnerMode') === 'true';
+                } catch {
+                    // The preference still works for this session without storage.
+                }
+                try {
+                    this.seatSession = JSON.parse(sessionStorage.getItem('buck.seat'));
+                } catch {
+                    // Reconnecting still works within the open tab.
+                }
+                const inviteMode = new URL(location.href).searchParams.get('mode');
+                this.pendingMode = this.seatSession?.mode ?? (Object.hasOwn(multiplayerOptions, inviteMode) ? inviteMode : null);
+                this.connectWebSocket();
+                phoneToolsQuery.addEventListener('change', this.updateTableToolsLayout);
+                document.addEventListener('visibilitychange', this.resumeConnection);
+                window.addEventListener('online', this.resumeConnection);
+            },
+            beforeUnmount() {
+                clearTimeout(this.reconnectTimer);
+                phoneToolsQuery.removeEventListener('change', this.updateTableToolsLayout);
+                document.removeEventListener('visibilitychange', this.resumeConnection);
+                window.removeEventListener('online', this.resumeConnection);
+                const socket = this.ws;
+                this.ws = null;
+                socket?.close();
+            },
+            computed: {
+                isReady() {
+                    return this.readySeats.includes(this.playerId);
+                },
+                openingLeadText() {
+                    if (!this.openingLeader) return '';
+                    if (this.openingLeader === this.playerId) return 'You’ll lead the first trick.';
+                    const position = this.getDisplayPosition(this.openingLeader);
+                    const location = { 1: 'across from you', 2: 'to your right', 4: 'to your left' }[position];
+                    const ai = this.humanSeats.includes(this.openingLeader) ? '' : ' (AI)';
+                    return `${this.playerName(this.openingLeader)}${ai}, ${location}, will lead the first trick.`;
+                },
+                roundWinnerText() {
+                    if (!this.roundResult?.winners.length) return 'Tie';
+                    const winners = this.roundResult.winners;
+                    const names = winners.filter(id => id !== this.playerId).map(id => this.playerName(id));
+                    if (winners.includes(this.playerId)) names.unshift('You');
+                    return new Intl.ListFormat('en').format(names) + ' won';
+                },
+                tablePaused() {
+                    return this.tableMode !== 'solo' && this.connectedSeats.length < this.humanSeats.length;
+                },
+                otherPlayers() {
+                    return [1, 2, 3, 4].filter(id => id !== this.playerId);
+                },
+                inviteUrl() {
+                    const origin = location.protocol === 'file:' ? 'http://localhost:8080' : location.origin;
+                    return origin + '/?mode=' + this.tableMode;
+                },
+                localInviteOnly() {
+                    return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+                },
+                hasQC() {
+                    return (pid) => this.blackQueensPlayed.QC === pid;
+                },
+                hasQS() {
+                    return (pid) => this.blackQueensPlayed.QS === pid;
+                },
+                ledSuit() {
+                    const ledCard = this.centerCards[0]?.card;
+                    return ledCard ? this.getPlaySuit(ledCard) : null;
+                },
+                followingCards() {
+                    return this.ledSuit
+                        ? this.myHand.filter(card => this.getPlaySuit(card) === this.ledSuit)
+                        : [];
+                },
+                handGuidance() {
+                    if (this.currentTrickWinner !== null) return '';
+                    if (!this.ledSuit) return this.isMyTurn ? 'You lead. Play any card.' : '';
+
+                    const suit = {C: 'clubs', S: 'spades', H: 'hearts', TRUMP: 'trump'}[this.ledSuit];
+                    if (!this.isMyTurn) return `Lead suit: ${suit}`;
+                    if (this.followingCards.length) return `Follow ${suit}.`;
+                    return `You have no ${suit}. Play any card.`;
+                },
+                leadingPlayer() {
+                    if (!this.beginnerMode || !this.centerCards.length) return null;
+
+                    const leadingPlay = this.centerCards.reduce((best, play) => {
+                        const suit = this.getPlaySuit(play.card);
+                        if (suit !== 'TRUMP' && suit !== this.ledSuit) return best;
+                        return this.getCardSortValue(play.card) > this.getCardSortValue(best.card) ? play : best;
+                    });
+                    return leadingPlay.playerId;
+                },
+                trickResult() {
+                    if (!this.lastTrick) return '';
+                    const {winner, points} = this.lastTrick;
+                    const player = winner === this.playerId ? 'You' : this.playerName(winner);
+                    return `${player} took the trick for ${points} ${points === 1 ? 'point' : 'points'}.`;
+                },
+                currentTrickPoints() {
+                    if (!this.centerCards || this.centerCards.length === 0) return 0;
+                    
+                    const cardValues = {
+                        'A': 11, 'T': 10, 'K': 4, 'Q': 3, 'J': 2,
+                        '9': 0, '8': 0, '7': 0
+                    };
+                    
+                    let total = 0;
+                    for (const play of this.centerCards) {
+                        const rank = play.card.charAt(0);
+                        total += cardValues[rank] || 0;
+                    }
+                    return total;
+                }
+            },
+            methods: {
+                updateTableToolsLayout(event) {
+                    this.compactTableTools = event.matches;
+                    this.showTableTools = false;
+                },
+
+                closeTableTools() {
+                    if (!this.compactTableTools) return;
+                    this.showTableTools = false;
+                    this.$refs.tableToolsButton?.focus({ preventScroll: true });
+                },
+
+                handleTableToolClick(event) {
+                    if (event.target.closest('button')) this.closeTableTools();
+                },
+
+                connectWebSocket() {
+                    if ([WebSocket.CONNECTING, WebSocket.OPEN].includes(this.ws?.readyState)) return;
+                    clearTimeout(this.reconnectTimer);
+                    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    const socket = new WebSocket(protocol + '//' + (location.host || 'localhost:8080'));
+                    this.ws = socket;
+
+                    socket.onopen = () => {
+                        if (this.ws !== socket) return;
+                        this.connected = true;
+                        this.retryDelay = 750;
+                        if (this.pendingMode) this.joinTable(this.pendingMode);
+                    };
+
+                    socket.onmessage = (event) => {
+                        if (this.ws !== socket) return;
+                        try {
+                            const message = JSON.parse(event.data);
+                            this.handleMessage(message);
+                        } catch (error) {
+                            console.error('Error parsing message:', error);
+                        }
+                    };
+
+                    socket.onerror = () => {
+                        if (this.ws === socket) this.lobbyMessage = 'Could not connect to the game server.';
+                    };
+
+                    socket.onclose = event => {
+                        if (this.ws !== socket) return;
+                        this.connected = false;
+                        this.isMyTurn = false;
+                        this.joinPending = false;
+                        this.lobbyMessage ||= 'Disconnected from the game server.';
+                        if (event.code === 4001) {
+                            this.lobbyMessage = 'This seat is open in another tab.';
+                            this.rememberSeat(null);
+                            this.tableMode = null;
+                            this.pendingMode = null;
+                            return;
+                        }
+                        if (!document.hidden && navigator.onLine !== false && (this.seatSession || this.pendingMode)) {
+                            this.reconnectTimer = setTimeout(this.resumeConnection, this.retryDelay);
+                            this.retryDelay = Math.min(this.retryDelay * 2, 8000);
+                        }
+                    };
+                },
+
+                resumeConnection() {
+                    if (document.hidden) {
+                        this.hiddenAt ??= Date.now();
+                        return;
+                    }
+                    const wasSuspended = this.hiddenAt !== null && Date.now() - this.hiddenAt > 20000;
+                    this.hiddenAt = null;
+                    if (navigator.onLine === false || (!this.seatSession && !this.pendingMode)) return;
+                    if (wasSuspended && this.ws?.readyState === WebSocket.OPEN) {
+                        const socket = this.ws;
+                        this.ws = null;
+                        this.connected = this.isMyTurn = false;
+                        socket.close();
+                    }
+                    this.pendingMode = this.seatSession?.mode ?? this.pendingMode;
+                    this.connectWebSocket();
+                },
+
+                rememberSeat(session) {
+                    this.seatSession = session;
+                    try {
+                        if (session) sessionStorage.setItem('buck.seat', JSON.stringify(session));
+                        else sessionStorage.removeItem('buck.seat');
+                    } catch {
+                        // Keep the seat in memory when storage is unavailable.
+                    }
+                },
+
+                joinTable(mode) {
+                    this.pendingMode = mode;
+                    this.joinPending = true;
+                    this.lobbyMessage = '';
+                    if (!this.connected) {
+                        if (this.ws?.readyState !== WebSocket.CONNECTING) this.connectWebSocket();
+                        return;
+                    }
+                    const token = this.seatSession?.mode === mode ? this.seatSession.token : undefined;
+                    this.ws.send(JSON.stringify({ type: 'CONNECT', mode, token }));
+                },
+
+                leaveTable() {
+                    if (!this.connected) return;
+                    if (this.tableMode !== 'solo' && this.tableStarted && !this.tableFinished
+                        && !confirm('Leave this match? The remaining players will return to the lobby.')) return;
+                    this.ws.send(JSON.stringify({ type: 'LEAVE_TABLE' }));
+                },
+
+                toggleReady() {
+                    if (this.ws?.readyState !== WebSocket.OPEN) return;
+                    this.saveDisplayName();
+                    this.ws.send(JSON.stringify({ type: 'SET_READY', ready: !this.isReady }));
+                },
+
+                saveDisplayName() {
+                    if (this.ws?.readyState !== WebSocket.OPEN || this.tableStarted) return;
+                    this.displayName = this.displayName.trim();
+                    if (this.displayName !== (this.playerNames[this.playerId] ?? '')) {
+                        this.ws.send(JSON.stringify({ type: 'SET_DISPLAY_NAME', name: this.displayName }));
+                    }
+                },
+
+                playerName(id) {
+                    return this.playerNames[id] || `Player ${id}`;
+                },
+
+                restoreTable(message) {
+                    if (message.roundNumber === 0) this.clearRoundResult();
+                    this.aiSpeed = message.aiDelay ?? this.aiSpeed;
+                    this.playerNames = message.playerNames;
+                    this.displayName = this.playerNames[this.playerId] ?? '';
+                    this.myHand = this.sortHand(message.hand);
+                    this.playerCardCounts = message.cardCounts;
+                    this.playerStars = message.stars;
+                    this.centerCards = message.currentTrick;
+                    this.currentTrickWinner = message.currentTrick.length === 4 ? message.lastTrick?.winner : null;
+                    this.currentDealer = message.currentDealer;
+                    this.playerPositionMap = message.playerPositionMap;
+                    this.endgameTeams = message.endgamePartnerships;
+                    this.endgameActive = !!this.endgameTeams;
+                    this.roundPoints = message.roundPoints;
+                    this.blackQueensPlayed = message.blackQueensPlayed;
+                    this.remainingSuitCounts = message.remainingSuitCounts;
+                    this.lastTrick = message.lastTrick;
+                    this.waitingForSoloDecision = message.waitingForSoloDecision;
+                    this.showAISoloPopup = this.showPartnerFoundPopup = this.showEndgamePopup = false;
+                    this.showLastTrick = false;
+                    this.setTurn(message.turn);
+                    if (message.gameOver) this.showMatchResult();
+                    else this.showGameOverPopup = false;
+                },
+
+                setTurn(playerId) {
+                    this.isMyTurn = playerId === this.playerId;
+                    this.statusMessage = this.isMyTurn ? '🎯 YOUR TURN! Select a card to play.'
+                        : playerId ? `${this.playerName(playerId)}'s turn...` : 'Waiting for the next play…';
+                },
+
+                showMatchResult() {
+                    const remaining = [1, 2, 3, 4].filter(id => this.playerStars[id] < 10);
+                    this.buckedPlayer = remaining.length === 1 ? remaining[0] : null;
+                    this.showGameOverPopup = true;
+                    this.statusMessage = '🎉 GAME OVER! 🎉';
+                },
+
+                handleMessage(message) {
+                    switch (message.type) {
+                        case 'JOINED':
+                            this.playerId = message.playerId;
+                            this.tableMode = message.mode;
+                            this.joinPending = false;
+                            this.pendingMode = null;
+                            this.rememberSeat({ mode: message.mode, token: message.token });
+                            this.sendBeginnerMode();
+                            break;
+
+                        case 'JOIN_ERROR':
+                            this.joinPending = false;
+                            this.pendingMode = null;
+                            this.tableMode = null;
+                            this.rememberSeat(null);
+                            this.lobbyMessage = message.message;
+                            break;
+
+                        case 'LEFT_TABLE':
+                            this.clearRoundResult();
+                            this.tableMode = null;
+                            this.pendingMode = null;
+                            this.tableStarted = this.tableFinished = false;
+                            this.showGameOverPopup = false;
+                            this.rememberSeat(null);
+                            break;
+
+                        case 'TABLE_STATUS':
+                            this.connectedSeats = message.connectedSeats;
+                            this.humanSeats = message.humanSeats;
+                            this.playerNames = message.playerNames;
+                            this.readySeats = message.readySeats;
+                            this.openingLeader = message.openingLeader;
+                            this.tableStarted = message.started;
+                            this.tableFinished = message.finished;
+                            break;
+
+                        case 'TABLE_SNAPSHOT':
+                            this.restoreTable(message);
+                            break;
+
+                        case 'DEAL':
+                            console.log('Received new hand:', message.hand);
+                            this.myHand = this.sortHand(message.hand || []);
+                            this.remainingSuitCounts = message.remainingSuitCounts ?? null;
+                            this.statusMessage = 'Cards dealt! Waiting for game to start...';
+                            this.playerCardCounts = {1: 8, 2: 8, 3: 8, 4: 8};
+                            this.blackQueensPlayed = { QC: null, QS: null };
+                            break;
+
+                        case 'BROADCAST':
+                            this.handleBroadcast(message.topic, message.content);
+                            break;
+
+                        case 'RESPONSE':
+                            const responseMsg = message.message;
+                            console.log('Server response:', responseMsg);
+                            
+                            if (responseMsg.startsWith('INVALID')) {
+                                const errorMsg = responseMsg.substring(8).trim();
+                                this.statusMessage = '❌ Invalid move: ' + errorMsg;
+                                this.isMyTurn = message.canPlay ?? true;
+                            } else if (responseMsg === 'OK') {
+                                console.log('Move accepted by server');
+                            }
+                            break;
+                        
+                        case 'LEARNING_STATS':
+                            this.learningStats = message.stats;
+                            console.log('Learning stats updated:', this.learningStats);
+                            break;
+                        
+                        case 'TRAINING_STARTED':
+                            this.trainingActive = true;
+                            this.trainingTotal = message.numGames;
+                            this.trainingProgress = 0;
+                            this.statusMessage = `🎓 Training started: ${message.numGames} games`;
+                            break;
+                        
+                        case 'TRAINING_PROGRESS':
+                            this.trainingProgress = message.completed;
+                            this.statusMessage = `🎓 Training: ${message.completed}/${message.total} games completed`;
+                            break;
+                        
+                        case 'TRAINING_STOPPED':
+                            this.trainingActive = false;
+                            this.trainingProgress = 0;
+                            this.trainingTotal = 0;
+                            this.learningStats = message.stats;
+                            this.statusMessage = '✅ Training completed!';
+                            break;
+                        
+                        case 'LEARNING_RESET':
+                            this.statusMessage = message.message;
+                            this.requestLearningStats();
+                            break;
+                    }
+                },
+
+                handleBroadcast(topic, content) {
+                    console.log('Broadcast:', topic, content);
+
+                    // Check for partner found in INFO message
+                    if (content.includes('partnered with Player')) {
+                        const match = content.match(/Player (\d+) partnered with Player (\d+)/);
+                        if (match) {
+                            this.partnerFoundPartner = parseInt(match[1]);
+                            this.partnerFoundSoloPlayer = parseInt(match[2]);
+                            this.showPartnerFoundPopup = true;
+                        }
+                        return;
+                    }
+
+                    if (content.includes('GAME OVER') || content.includes('Game complete')) {
+                        this.showMatchResult();
+                        return;
+                    }
+
+                    // Check for AI Solo announcement - ONLY show if they announced (want a partner)
+                    if (content.includes('ANNOUNCED SOLO') && !content.includes(`Player ${this.playerId}`)) {
+                        const match = content.match(/Player (\d+) ANNOUNCED SOLO/);
+                        if (match) {
+                            this.aiSoloPlayer = parseInt(match[1]);
+                            this.aiSoloDecision = 'ANNOUNCE';
+                            this.showAISoloPopup = true;
+                            // Don't auto-close - wait for user to dismiss
+                        }
+                    }
+                    // Don't show popup if player chose to play solo alone
+
+                    if (content.includes('Dealer: Player')) {
+                        const match = content.match(/Dealer: Player (\d+)/);
+                        if (match) {
+                            this.currentDealer = parseInt(match[1]);
+                            console.log('Dealer set to:', this.currentDealer);
+                        }
+                    }
+
+                    if (content.includes('ROUND') && content.includes('===')) {
+                        console.log('New round detected');
+                        this.centerCards = [];
+                        this.lastTrick = null;
+                        this.showLastTrick = false;
+                        this.roundPoints = {1: 0, 2: 0, 3: 0, 4: 0};
+                        this.currentTrickWinner = null;
+                        this.blackQueensPlayed = { QC: null, QS: null };
+                        this.isMyTurn = false;
+                        return;
+                    }
+
+                    if (content.includes('Partnerships:') || content.includes('partnership')) {
+                        const bqMatch = content.match(/Black Queens \(Players (\d+) & (\d+)\)/);
+                        if (bqMatch) {
+                            this.partnerships = {
+                                blackQueens: [parseInt(bqMatch[1]), parseInt(bqMatch[2])],
+                                opposition: [1, 2, 3, 4].filter(p => p !== parseInt(bqMatch[1]) && p !== parseInt(bqMatch[2]))
+                            };
+                        }
+                    }
+
+                    if (content.includes('stars') && content.includes('Player')) {
+                        const match = content.match(/Player (\d+).*?(\d+)\/?\d*\s*stars?/i);
+                        if (match) {
+                            const pid = parseInt(match[1]);
+                            const stars = parseInt(match[2]);
+                            this.playerStars[pid] = stars;
+                        }
+                    }
+
+                    switch (topic) {
+                        case 'TURN':
+                            this.setTurn(parseInt(content));
+                            break;
+
+                        case 'ENDGAME_SEATING': {
+                            const { teams, positions } = JSON.parse(content);
+                            this.endgameTeams = teams;
+                            this.playerPositionMap = positions;
+                            this.endgameActive = true;
+                            this.showEndgamePopup = true;
+                            break;
+                        }
+
+                        case 'DECIDE_SOLO':
+                            const decisionPlayerId = parseInt(content);
+                            if (decisionPlayerId === this.playerId) {
+                                this.waitingForSoloDecision = true;
+                                this.statusMessage = '⚠️ You have both black Queens! Choose: Play Solo or Announce Solo';
+                            }
+                            break;
+
+                        case 'ROUND_RESULT':
+                            if (this.beginnerMode) {
+                                this.roundResult = JSON.parse(content);
+                            }
+                            break;
+
+                        case 'TRICK_COMPLETE':
+                            const trickData = JSON.parse(content);
+                            this.isMyTurn = false;
+                            this.currentTrickWinner = trickData.winner;
+                            this.roundPoints = trickData.roundPoints;
+                            this.lastTrick = trickData;
+                            break;
+
+                        case 'TRICK_CLEARED':
+                            this.centerCards = [];
+                            this.currentTrickWinner = null;
+                            break;
+
+                        case 'BLACK_QUEEN_PLAYED':
+                            const queenData = JSON.parse(content);
+                            this.blackQueensPlayed[queenData.queen] = queenData.playerId;
+                            console.log(`BLACK QUEEN INDICATOR: Player ${queenData.playerId} played ${queenData.queen}`);
+                            console.log('Current blackQueensPlayed state:', this.blackQueensPlayed);
+                            break;
+
+                        case 'UPDATE':
+                            if (content.includes('played')) {
+                                const match = content.match(/Player (\d+) played (\w+)/);
+                                if (match) {
+                                    const pid = parseInt(match[1]);
+                                    const card = match[2];
+                                    const suit = this.getPlaySuit(card);
+
+                                    if (this.remainingSuitCounts) {
+                                        this.remainingSuitCounts[suit]--;
+                                    }
+
+                                    console.log('Card played:', card, 'by player', pid);
+
+                                    if (pid === this.playerId) {
+                                        this.myHand = this.myHand.filter(c => c !== card);
+                                        this.myHand = this.sortHand(this.myHand);
+                                        this.playerCardCounts[pid] = this.myHand.length;
+                                        console.log(`Updated Player ${pid} count to ${this.myHand.length}`);
+                                    } else {
+                                        this.playerCardCounts[pid] = Math.max(0, this.playerCardCounts[pid] - 1);
+                                        console.log(`Updated Player ${pid} count to ${this.playerCardCounts[pid]}`);
+                                    }
+
+                                    if (this.centerCards.length >= 4) {
+                                        this.centerCards = [{card, playerId: pid}];
+                                    } else {
+                                        this.centerCards.push({card, playerId: pid});
+                                    }
+                                }
+                            }
+
+                            if (!content.includes('wins the trick')) {
+                                this.statusMessage = content;
+                            }
+                            break;
+
+                        case 'INFO':
+                            this.statusMessage = content;
+                            break;
+                    }
+                },
+
+                playCard(card) {
+                    if (!this.canPlayCard(card)) return;
+                    
+                    console.log('Sending move:', card);
+                    this.ws.send(JSON.stringify({
+                        type: 'MOVE',
+                        playerId: this.playerId,
+                        card: card
+                    }));
+                    this.isMyTurn = false;
+                },
+
+                canPlayCard(card) {
+                    return this.connected && !this.tablePaused && this.isMyTurn &&
+                        (!this.beginnerMode || !this.followingCards.length || this.followingCards.includes(card));
+                },
+
+                toggleBeginnerMode() {
+                    this.beginnerMode = !this.beginnerMode;
+                    if (!this.beginnerMode) this.clearRoundResult();
+                    this.showLastTrick = false;
+                    try {
+                        localStorage.setItem('buck.beginnerMode', String(this.beginnerMode));
+                    } catch {
+                        // The preference still works for this session without storage.
+                    }
+                    this.sendBeginnerMode();
+                },
+
+                sendBeginnerMode() {
+                    if (this.tableMode === 'solo' && this.ws?.readyState === WebSocket.OPEN) {
+                        this.ws.send(JSON.stringify({
+                            type: 'SET_BEGINNER_MODE',
+                            enabled: this.beginnerMode
+                        }));
+                    }
+                },
+
+                clearRoundResult() {
+                    this.roundResult = null;
+                },
+
+                makeSoloDecision(playSolo) {
+                    if (!this.waitingForSoloDecision || !this.connected || this.tablePaused) return;
+                    
+                    const decision = playSolo ? 'PLAY_SOLO' : 'ANNOUNCE_SOLO';
+                    this.ws.send(JSON.stringify({
+                        type: 'SOLO_DECISION',
+                        playerId: this.playerId,
+                        decision: decision
+                    }));
+                    this.waitingForSoloDecision = false;
+                },
+
+                closeAISoloPopup() {
+                    this.showAISoloPopup = false;
+                },
+
+                closePartnerFoundPopup() {
+                    this.showPartnerFoundPopup = false;
+                },
+
+                closeEndgamePopup() {
+                    this.showEndgamePopup = false;
+                },
+
+                closeGameOverPopup() {
+                    this.showGameOverPopup = false;
+                },
+
+                playAgain() {
+                    // Send message to server to start a new game
+                    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                        this.ws.send(JSON.stringify({
+                            type: 'NEW_GAME'
+                        }));
+                        this.statusMessage = '🔄 Starting new game...';
+                    }
+                    this.showGameOverPopup = false;
+                },
+
+                getDisplayPosition(playerId) {
+                    const relative = this.playerPositionMap[playerId] - this.playerPositionMap[this.playerId];
+                    return ((relative + 6) % 4) + 1;
+                },
+
+                parseCard(cardStr) {
+                    const rank = cardStr[0];
+                    const suitMap = { 'C': '♣', 'S': '♠', 'H': '♥', 'D': '♦' };
+                    const rankMap = { 'T': '10', 'J': 'J', 'Q': 'Q', 'K': 'K', 'A': 'A' };
+                    
+                    return {
+                        displayRank: rankMap[rank] || rank,
+                        displaySuit: suitMap[cardStr[1]] + '\uFE0E'
+                    };
+                },
+
+                getSuitColor(card) {
+                    return (card[1] === 'H' || card[1] === 'D') ? 'red-suit' : 'black-suit';
+                },
+
+                getCardRotation(playerId) {
+                    const displayPos = this.getDisplayPosition(playerId);
+                    if (displayPos === 1) return 'rotate(180deg)';
+                    if (displayPos === 2 || displayPos === 4) return 'rotate(90deg)';
+                    return 'none';
+                },
+
+                getOrientation(playerId) {
+                    const displayPos = this.getDisplayPosition(playerId);
+                    return (displayPos === 2 || displayPos === 4) ? 'vertical' : 'horizontal';
+                },
+
+                shouldShowCardsFirst(playerId) {
+                    const displayPos = this.getDisplayPosition(playerId);
+                    return displayPos === 1 || displayPos === 2;
+                },
+
+                isTrumpCard(cardStr) {
+                    const rank = cardStr[0];
+                    const suit = cardStr[1];
+                    return rank === 'Q' || rank === 'J' || suit === 'D';
+                },
+
+                getPlaySuit(card) {
+                    return this.isTrumpCard(card) ? 'TRUMP' : card[1];
+                },
+
+                getCardSortValue(cardStr) {
+                    const rank = cardStr[0];
+                    const suit = cardStr[1];
+                    
+                    if (this.isTrumpCard(cardStr)) {
+                        if (rank === 'Q') {
+                            const suitOrder = {'C': 14, 'S': 13, 'H': 12, 'D': 11};
+                            return 1000 + suitOrder[suit];
+                        }
+                        if (rank === 'J') {
+                            const suitOrder = {'C': 10, 'S': 9, 'H': 8, 'D': 7};
+                            return 1000 + suitOrder[suit];
+                        }
+                        const rankOrder = {'A': 6, 'T': 5, 'K': 4, '9': 3, '8': 2, '7': 1};
+                        return 1000 + rankOrder[rank];
+                    }
+                    
+                    const suitOrder = {'C': 300, 'H': 200, 'S': 100};
+                    const rankOrder = {'A': 6, 'K': 5, 'T': 4, '9': 3, '8': 2, '7': 1};
+                    return suitOrder[suit] + rankOrder[rank];
+                },
+
+                sortHand(hand) {
+                    return [...hand].sort((a, b) => {
+                        return this.getCardSortValue(a) - this.getCardSortValue(b);
+                    });
+                },
+
+                isPartner(pid) {
+                    if (!this.partnerships) return false;
+                    const myTeam = this.partnerships.blackQueens.includes(this.playerId) ? 
+                        this.partnerships.blackQueens : this.partnerships.opposition;
+                    return myTeam.includes(pid) && pid !== this.playerId;
+                },
+
+                setAISpeed(speed) {
+                    this.aiSpeed = speed;
+                    this.ws.send(JSON.stringify({
+                        type: 'SET_AI_DELAY',
+                        delay: speed
+                    }));
+                },
+
+                togglePause() {
+                    this.gamePaused = !this.gamePaused;
+                    this.ws.send(JSON.stringify({
+                        type: this.gamePaused ? 'PAUSE_GAME' : 'RESUME_GAME'
+                    }));
+                },
+
+                startTraining() {
+                    this.ws.send(JSON.stringify({
+                        type: 'START_TRAINING',
+                        numGames: this.trainingGames
+                    }));
+                },
+
+                stopTraining() {
+                    this.ws.send(JSON.stringify({
+                        type: 'STOP_TRAINING'
+                    }));
+                },
+
+                requestLearningStats() {
+                    this.ws.send(JSON.stringify({
+                        type: 'GET_LEARNING_STATS'
+                    }));
+                },
+
+                resetLearning() {
+                    if (confirm('Are you sure you want to reset all AI learning data? This cannot be undone.')) {
+                        this.ws.send(JSON.stringify({
+                            type: 'RESET_LEARNING'
+                        }));
+                    }
+                },
+
+                getStrategySuccessRate(strategy) {
+                    if (!strategy || strategy.attempts === 0) return 0;
+                    return ((strategy.wins / strategy.attempts) * 100).toFixed(1);
+                }
+            },
+
+            template: `
+                <main v-if="!connected || !tableMode || !tableStarted" class="table-menu">
+                    <section class="table-menu-card">
+                        <h1>Buck Card Game</h1>
+                        <template v-if="!connected">
+                            <p>{{ lobbyMessage || 'Connecting to the game server…' }}</p>
+                            <button type="button" class="beginner-button"
+                                    @click="pendingMode = seatSession?.mode ?? pendingMode; connectWebSocket()">Reconnect</button>
+                        </template>
+                        <template v-else-if="!tableMode">
+                            <button type="button" class="popup-button" :disabled="joinPending" @click="joinTable('solo')">Play against AI</button>
+                            <button v-for="(label, mode) in multiplayerOptions" :key="mode" type="button"
+                                    class="beginner-button" :disabled="joinPending" @click="joinTable(mode)">{{ label }}</button>
+                            <p v-if="lobbyMessage" role="alert">{{ lobbyMessage }}</p>
+                        </template>
+                        <template v-else>
+                            <h2 v-if="tableMode !== 'solo'">{{ multiplayerOptions[tableMode] }}</h2>
+                            <label class="lobby-name">
+                                Display name (optional)
+                                <input type="text" maxlength="24" autocomplete="nickname" v-model="displayName"
+                                       @change="saveDisplayName" @keydown.enter.prevent="saveDisplayName">
+                            </label>
+                            <section class="ready-banner" aria-labelledby="ready-title">
+                                <h2 id="ready-title">Ready to start?</h2>
+                                <p>Your seat is at the bottom of the table. {{ openingLeadText }}</p>
+                                <p v-if="tableMode !== 'solo'" role="status">
+                                    {{ readySeats.length }} of {{ humanSeats.length }} human players ready. The deal starts when everyone is ready.
+                                </p>
+                                <button type="button" class="popup-button" :aria-pressed="isReady" @click="toggleReady">
+                                    {{ isReady ? 'Cancel ready' : 'Ready' }}
+                                </button>
+                            </section>
+                            <ol v-if="tableMode !== 'solo'" class="lobby-seats">
+                                <li v-for="id in [1, 2, 3, 4]" :key="id">
+                                    <span>Player {{ id }}{{ playerNames[id] ? ' · ' + playerNames[id] : '' }}{{ id === playerId ? ' (you)' : '' }}</span>
+                                    <strong>{{ !humanSeats.includes(id) ? 'AI' : readySeats.includes(id) ? 'Ready' : connectedSeats.includes(id) ? 'Joined' : 'Open' }}</strong>
+                                </li>
+                            </ol>
+                            <template v-if="tableMode !== 'solo'">
+                                <p v-if="localInviteOnly">On another device, open this server’s LAN address and select {{ multiplayerOptions[tableMode] }}.</p>
+                                <template v-else>
+                                    <label for="table-invite">Invite link</label>
+                                    <input id="table-invite" :value="inviteUrl" readonly @focus="$event.target.select()">
+                                </template>
+                            </template>
+                            <button type="button" class="beginner-button" @click="leaveTable">Leave table</button>
+                        </template>
+                    </section>
+                </main>
+                <div v-else class="table-shell">
+                    <!-- AI Solo Decision Popup -->
+                    <div v-if="showAISoloPopup" class="popup-overlay" @click="closeAISoloPopup">
+                        <div class="popup-content" @click.stop>
+                            <div class="popup-header">
+                                <div class="popup-title">⚠️ BOTH BLACK QUEENS! ⚠️</div>
+                            </div>
+                            
+                            <div class="popup-body">
+                                <div class="queen-display">
+                                    <div class="queen-card">
+                                        <div style="color: #1f2937;">Q♣</div>
+                                    </div>
+                                    <div class="queen-card">
+                                        <div style="color: #1f2937;">Q♠</div>
+                                    </div>
+                                </div>
+                                
+                                <p class="popup-note">
+                                    {{ playerName(aiSoloPlayer) }} announced both black queens. The first other player to win a trick becomes their partner.
+                                </p>
+                            </div>
+                            
+                            <button class="popup-button" @click="closeAISoloPopup">
+                                Continue Game
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Game Over Popup -->
+                    <div v-if="showGameOverPopup" class="popup-overlay" @click="closeGameOverPopup">
+                        <div class="popup-content" @click.stop>
+                            <div class="popup-header">
+                                <div class="popup-title">Game over</div>
+                            </div>
+                            <div class="popup-body">
+                                <p class="announcement-text">
+                                    {{ buckedPlayer ? playerName(buckedPlayer) + ' got the Buck!' : 'All four players reached 10 stars.' }}
+                                </p>
+                                <div class="final-scores" aria-label="Final scores">
+                                    <div v-for="pid in [1, 2, 3, 4]" :key="pid"
+                                         :style="{
+                                             padding: '6px 8px',
+                                             background: pid === buckedPlayer ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                                             border: pid === buckedPlayer ? '1px solid #ef4444' : '1px solid #10b981',
+                                             borderRadius: '8px',
+                                             textAlign: 'center'
+                                         }">
+                                        <span>{{ playerName(pid) }}</span>
+                                        <strong style="display: block;">{{ playerStars[pid] }} ★</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="popup-actions">
+                                <button class="popup-button" :disabled="tablePaused || !connected" @click="playAgain">Play Again</button>
+                                <button class="popup-button" @click="leaveTable" style="background: #6b7280;">Leave table</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Partner Found Popup -->
+                    <div v-if="showPartnerFoundPopup && partnerFoundSoloPlayer && partnerFoundPartner" class="popup-overlay" @click="closePartnerFoundPopup">
+                        <div class="popup-content partner-popup" role="dialog" aria-labelledby="partner-popup-title" @click.stop>
+                            <div class="popup-header">
+                                <h2 id="partner-popup-title" class="popup-title">🤝 PARTNERSHIP FORMED! 🤝</h2>
+                                <div class="popup-subtitle">Solo Partnership Revealed</div>
+                            </div>
+                            <p class="partner-summary popup-note">
+                                {{ playerName(partnerFoundPartner) }} joined {{ playerName(partnerFoundSoloPlayer) }}, who holds both black queens.
+                            </p>
+                            
+                            <div class="popup-body">
+                                <div style="text-align: center; margin: 30px 0;">
+                                    <div style="font-size: 64px; margin-bottom: 20px;">🤝</div>
+                                    <div style="font-size: 28px; font-weight: bold; color: #fbbf24; margin-bottom: 15px;">
+                                        Partnership Established!
+                                    </div>
+                                    <div style="font-size: 18px; color: #d1d5db; line-height: 1.6;">
+                                        {{ playerName(partnerFoundPartner) }} has joined<br/>
+                                        {{ playerName(partnerFoundSoloPlayer) }} in their solo quest!
+                                    </div>
+                                </div>
+
+                                <div style="background: rgba(99, 102, 241, 0.15); border: 2px solid #6366f1; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                                    <div style="font-weight: bold; margin-bottom: 12px; color: #a5b4fc; text-align: center; font-size: 16px;">
+                                        🎭 The Partnership
+                                    </div>
+                                    <div style="display: flex; justify-content: center; align-items: center; gap: 20px; margin: 15px 0;">
+                                        <div style="text-align: center;">
+                                            <div style="font-size: 48px; margin-bottom: 8px;">👑</div>
+                                            <div style="font-weight: bold; font-size: 18px; color: white;">{{ playerName(partnerFoundSoloPlayer) }}</div>
+                                            <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">Solo Announcer</div>
+                                            <div style="font-size: 11px; color: #6b7280; font-style: italic; margin-top: 2px;">Both Black Queens</div>
+                                        </div>
+                                        <div style="font-size: 36px; color: #fbbf24;">+</div>
+                                        <div style="text-align: center;">
+                                            <div style="font-size: 48px; margin-bottom: 8px;">🎯</div>
+                                            <div style="font-weight: bold; font-size: 18px; color: white;">{{ playerName(partnerFoundPartner) }}</div>
+                                            <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">Partner</div>
+                                            <div style="font-size: 11px; color: #6b7280; font-style: italic; margin-top: 2px;">Won first trick</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="background: rgba(234, 179, 8, 0.1); border-radius: 8px; padding: 15px; margin-top: 20px;">
+                                    <div style="font-size: 14px; color: #fbbf24; font-weight: bold; margin-bottom: 8px; text-align: center;">
+                                        ⚔️ Game Dynamics
+                                    </div>
+                                    <div style="font-size: 13px; color: #d1d5db; line-height: 1.6;">
+                                        <div style="margin-bottom: 6px;">
+                                            <span style="color: #6366f1;">•</span> Partners work together to win tricks
+                                        </div>
+                                        <div style="margin-bottom: 6px;">
+                                            <span style="color: #6366f1;">•</span> Opposition: {{ [1,2,3,4].filter(p => p !== partnerFoundSoloPlayer && p !== partnerFoundPartner).map(p => playerName(p)).join(' & ') }}
+                                        </div>
+                                        <div>
+                                            <span style="color: #6366f1;">•</span> Partnership must reach point threshold to earn stars
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button class="popup-button" @click="closePartnerFoundPopup">
+                                Continue Game
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Endgame Popup -->
+                    <div v-if="showEndgamePopup && endgameTeams" class="popup-overlay" @click="closeEndgamePopup">
+                        <div class="popup-content" @click.stop>
+                            <div class="popup-header">
+                                <div class="popup-title">Endgame</div>
+                            </div>
+                            <div class="popup-body">
+                                <p class="popup-note">Two players reached 10 stars. Partners now sit across from each other and stay together for the rest of the game.</p>
+                                <div class="partnership-display">
+                                    <template v-for="(team, index) in [endgameTeams.team1, endgameTeams.team2]" :key="index">
+                                        <div v-if="index" class="vs-text">VS</div>
+                                        <div class="team-info">
+                                            <div v-for="pid in team" :key="pid" class="player-badge">
+                                                {{ playerName(pid) }} <span style="color: #fbbf24;">{{ playerStars[pid] }} ★</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                                <p class="popup-note">Play continues clockwise until three players have 10 stars.</p>
+                            </div>
+                            <button class="popup-button" @click="closeEndgamePopup">Continue to Endgame</button>
+                        </div>
+                    </div>
+
+                    <!-- Top Bar -->
+                    <div class="table-top">
+                        <div class="table-title-group">
+                            <h1>Buck Card Game</h1>
+                            <div class="table-score" style="display: flex; align-items: center; gap: 8px; background: #374151; padding: 8px 16px; border-radius: 17px;">
+                                <span>⭐</span>
+                                <span style="font-weight: 600;">Player {{ playerId }}: {{ playerStars[playerId] }}/10 Stars</span>
+                            </div>
+                        </div>
+                        <div class="beginner-controls">
+                            <button type="button" class="beginner-button rules-button"
+                                    aria-haspopup="dialog" aria-controls="buck-rules-dialog"
+                                    @click="$refs.rulesDialog.showModal()">Rules</button>
+                            <button ref="tableToolsButton" type="button" class="beginner-button mobile-tools" :aria-expanded="showTableTools"
+                                    aria-controls="table-tools" @click="showTableTools = !showTableTools">Table tools</button>
+                            <button v-if="tableFinished" type="button" class="beginner-button"
+                                    :disabled="tablePaused" @click="playAgain">Play again</button>
+                            <button type="button" class="beginner-button" @click="leaveTable">Leave table</button>
+                        </div>
+                    </div>
+
+                    <dialog ref="rulesDialog" id="buck-rules-dialog" class="rules-dialog" aria-labelledby="buck-rules-title">
+                        <div class="rules-dialog-header">
+                            <h2 id="buck-rules-title">Rules of Buck</h2>
+                            <form method="dialog">
+                                <button class="beginner-button" autofocus>Close</button>
+                            </form>
+                        </div>
+                        <iframe src="./rules_of_buck.txt" title="Formal rules of Buck" loading="lazy"></iframe>
+                    </dialog>
+
+                    <!-- Status Bar -->
+                    <div class="table-status" :style="{
+                        background: isMyTurn ? '#eab308' : '#374151',
+                        color: isMyTurn ? '#1f2937' : 'white',
+                        padding: '12px',
+                        textAlign: 'center',
+                        fontSize: '16px',
+                        fontWeight: 'bold'
+                    }">
+                        {{ tablePaused && !tableFinished ? 'Waiting for a player to reconnect…' : beginnerMode && currentTrickWinner !== null ? trickResult : statusMessage }}
+                    </div>
+
+                    <!-- Game Speed Controls -->
+                    <div id="table-tools" class="table-tools" :class="{'is-open': showTableTools}" @click="handleTableToolClick">
+                        <div class="table-tool-row">
+                            <!-- Speed Slider -->
+                            <div v-if="tableMode === 'solo'" style="display: flex; align-items: center; gap: 12px;">
+                                <span style="font-size: 13px; font-weight: 600; color: #9ca3af;">AI Speed:</span>
+                                <input 
+                                    type="range" 
+                                    min="100" 
+                                    max="3000" 
+                                    step="100" 
+                                    :value="aiSpeed"
+                                    @input="setAISpeed($event.target.valueAsNumber)"
+                                    @change="closeTableTools"
+                                    style="width: 150px; cursor: pointer;">
+                                <div style="background: #374151; padding: 4px 12px; border-radius: 12px; min-width: 70px; text-align: center; font-size: 13px; font-weight: bold; color: #fbbf24;">
+                                    {{ aiSpeed }}ms
+                                </div>
+                            </div>
+
+                            <!-- Control Buttons -->
+                            <div class="table-tool-buttons">
+                                <button 
+                                    @click="showRoundPoints = !showRoundPoints"
+                                    :style="{
+                                        background: showRoundPoints ? '#8b5cf6' : '#6b7280',
+                                        color: 'white',
+                                        border: 'none',
+                                        padding: '8px 16px',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        fontSize: '13px',
+                                        fontWeight: 'bold'
+                                    }">
+                                    {{ showRoundPoints ? '📊 Points ON' : '📊 Points OFF' }}
+                                </button>
+
+                                <button 
+                                    @click="showTrumpGuide = !showTrumpGuide; if (compactTableTools) showLastTrick = false"
+                                    :style="{
+                                        background: showTrumpGuide ? '#ef4444' : '#6b7280',
+                                        color: 'white',
+                                        border: 'none',
+                                        padding: '8px 16px',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        fontSize: '13px',
+                                        fontWeight: 'bold'
+                                    }">
+                                    {{ showTrumpGuide ? '🃏 Trump Guide ON' : '🃏 Trump Guide' }}
+                                </button>
+                            </div>
+                            <div class="beginner-controls" @keydown.esc="showLastTrick = false">
+                                <button type="button" class="beginner-button" aria-label="Beginner Mode"
+                                        :aria-pressed="beginnerMode" @click="toggleBeginnerMode">
+                                    Beginner Mode {{ beginnerMode ? 'On' : 'Off' }}
+                                </button>
+                                <button v-if="beginnerMode" type="button" class="beginner-button"
+                                        :disabled="!lastTrick" :aria-expanded="showLastTrick"
+                                        aria-controls="last-trick-panel" @click="showLastTrick = !showLastTrick; if (compactTableTools) showTrumpGuide = false">
+                                    Last trick
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-detail-anchor">
+                        <div v-if="beginnerMode && lastTrick" v-show="showLastTrick" id="last-trick-panel" class="last-trick-panel">
+                            <p>{{ trickResult }}</p>
+                            <ol class="last-trick-cards" aria-label="Cards in play order">
+                                <li v-for="play in lastTrick.cards" :key="play.playerId"
+                                    :class="{ 'trick-winner': play.playerId === lastTrick.winner }">
+                                    <strong :class="getSuitColor(play.card)">
+                                        {{ parseCard(play.card).displayRank }}{{ parseCard(play.card).displaySuit }}
+                                    </strong>
+                                    <div>{{ play.playerId === playerId ? 'You' : 'P' + play.playerId }}</div>
+                                </li>
+                            </ol>
+                            <button type="button" class="beginner-button compact-panel-close" @click="showLastTrick = false">Close</button>
+                        </div>
+                    </div>
+
+                    <!-- Playing Area -->
+                    <div class="playing-area">
+                        <aside v-if="roundResult" class="round-result" aria-label="Round result">
+                            <div role="status">
+                                <span>Round {{ roundResult.round }} result</span>
+                                <strong>{{ roundWinnerText }}</strong>
+                                <span v-if="roundResult.stars">
+                                    {{ roundResult.stars }} {{ roundResult.stars === 1 ? 'star' : 'stars' }}{{ roundResult.winners.length > 1 ? ' each' : '' }}
+                                </span>
+                                <span v-else>No stars awarded</span>
+                                <ul v-if="roundResult.teams" class="round-result-points" aria-label="Team points">
+                                    <li v-for="team in roundResult.teams" :key="team.players[0]">
+                                        <span>
+                                            {{ team.players.map(id => playerName(id)).join(' & ') }}
+                                            <span v-if="team.blackQueens" class="black-queens-badge"
+                                                  role="img" aria-label="Black queens" title="Black queens">♣ ♠</span>
+                                        </span>
+                                        <span>{{ team.points }} {{ team.points === 1 ? 'point' : 'points' }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <button type="button" class="beginner-button" @click="clearRoundResult">Close</button>
+                        </aside>
+                        <!-- Trump Guide Panel -->
+                        <div v-if="showTrumpGuide" class="trump-panel" style="width: 240px; background: linear-gradient(135deg, #1f2937 0%, #374151 100%); border: 3px solid #ef4444; border-radius: 12px; padding: 16px; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); flex-shrink: 0;">
+                            <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: bold; color: #ef4444; text-align: center; border-bottom: 2px solid #4b5563; padding-bottom: 8px;">
+                                🃏 Trump Rank Guide
+                            </h3>
+                            
+                            <div style="font-size: 11px; color: #9ca3af; margin-bottom: 12px; text-align: center; font-style: italic;">
+                                Highest to Lowest
+                            </div>
+                            
+                            <!-- Trump Cards List -->
+                            <div style="display: flex; flex-direction: column; gap: 4px;">
+                                <!-- Queens -->
+                                <div style="background: rgba(239, 68, 68, 0.15); padding: 8px; border-radius: 6px; border-left: 3px solid #ef4444;">
+                                    <div style="font-weight: bold; color: #fca5a5; font-size: 12px; margin-bottom: 4px;">Queens (Highest)</div>
+                                    <div style="display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #d1d5db;">
+                                        <div>1. ♣ Queen of Clubs</div>
+                                        <div>2. ♠ Queen of Spades</div>
+                                        <div>3. ♥ Queen of Hearts</div>
+                                        <div>4. ♦ Queen of Diamonds</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Jacks -->
+                                <div style="background: rgba(251, 146, 60, 0.15); padding: 8px; border-radius: 6px; border-left: 3px solid #fb923c;">
+                                    <div style="font-weight: bold; color: #fdba74; font-size: 12px; margin-bottom: 4px;">Jacks</div>
+                                    <div style="display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #d1d5db;">
+                                        <div>5. ♣ Jack of Clubs</div>
+                                        <div>6. ♠ Jack of Spades</div>
+                                        <div>7. ♥ Jack of Hearts</div>
+                                        <div>8. ♦ Jack of Diamonds</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Diamonds -->
+                                <div style="background: rgba(96, 165, 250, 0.15); padding: 8px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+                                    <div style="font-weight: bold; color: #93c5fd; font-size: 12px; margin-bottom: 4px;">Diamonds</div>
+                                    <div style="display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #d1d5db;">
+                                        <div>9. ♦ Ace of Diamonds</div>
+                                        <div>10. ♦ Ten of Diamonds</div>
+                                        <div>11. ♦ King of Diamonds</div>
+                                        <div>12. ♦ 9 of Diamonds</div>
+                                        <div>13. ♦ 8 of Diamonds</div>
+                                        <div>14. ♦ 7 of Diamonds (Lowest)</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div style="margin-top: 12px; padding: 8px; background: rgba(234, 179, 8, 0.1); border-radius: 6px; font-size: 10px; color: #fbbf24; text-align: center;">
+                                💡 Trump cards beat all non-trump cards
+                            </div>
+                            <button type="button" class="beginner-button compact-panel-close" @click="showTrumpGuide = false">Close</button>
+                        </div>
+                        
+                        <!-- Main playing area -->
+                        <div v-board-size class="board">
+                        <!-- All Players -->
+                        <div v-for="pid in otherPlayers" :key="pid" class="seat" :data-player="pid" :data-position="getDisplayPosition(pid)">
+                            <div :style="{
+                                display: 'flex',
+                                flexDirection: getOrientation(pid) === 'horizontal' ? 'column' : 'row',
+                                alignItems: 'center',
+                                gap: getOrientation(pid) === 'vertical' ? 'var(--side-seat-card-gap, 40px)' : '10px',
+                                position: 'relative'
+                            }">
+                                <!-- Partnership highlight -->
+                                <div v-if="showStats && partnerships && isPartner(pid)" class="partnership-highlight" :style="{
+                                    position: 'absolute',
+                                    inset: '-8px',
+                                    zIndex: 0
+                                }"></div>
+                                
+                                <!-- Winning glow -->
+                                <div v-if="currentTrickWinner === pid" class="winning-glow"></div>
+                                
+                                <!-- Cards (shown first for players 1 and 2) -->
+                                <div v-if="shouldShowCardsFirst(pid)" class="player-card-stack" :style="{
+                                    display: 'flex',
+                                    flexDirection: getOrientation(pid) === 'horizontal' ? 'row' : 'column',
+                                    gap: '4px',
+                                    alignItems: 'center',
+                                    position: 'relative'
+                                }">
+                                    <div v-for="(_, i) in playerCardCounts[pid]" :key="i" :style="{
+                                        transform: getCardRotation(pid),
+                                        position: 'relative',
+                                        marginLeft: getOrientation(pid) === 'horizontal' && i > 0 ? '-45px' : '0',
+                                        marginTop: getOrientation(pid) === 'vertical' && i > 0 ? '-70px' : '0'
+                                    }">
+                                        <div class="card face-down">
+                                            <div class="card-back-border"></div>
+                                            <div class="card-back-text">BUCK</div>
+                                            <div v-if="currentDealer === pid && i === 0 && getDisplayPosition(pid) === 1" class="dealer-badge">D</div>
+                                        </div>
+                                    </div>
+                                    <div v-if="currentDealer === pid && getDisplayPosition(pid) === 2 && playerCardCounts[pid]"
+                                         class="dealer-badge right-dealer-badge" aria-label="Dealer">D</div>
+                                </div>
+
+                                <!-- Player Badge -->
+                                <div class="player-badge" :style="{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    background: '#1f2937',
+                                    padding: getOrientation(pid) === 'horizontal' ? '8px 16px' : '16px 8px',
+                                    borderRadius: '17px',
+                                    color: 'white',
+                                    fontSize: '13px',
+                                    fontWeight: 'bold',
+                                    flexDirection: getOrientation(pid) === 'horizontal' ? 'row' : 'column',
+                                    position: 'relative',
+                                    zIndex: 1
+                                }">
+                                    <span>👤</span>
+                                    <span :class="{'seat-display-name': playerNames[pid]}" :title="playerNames[pid]">
+                                        {{ playerName(pid) }}{{ humanSeats.includes(pid) ? '' : ' · AI' }}
+                                    </span>
+                                    <span class="compact-count">{{ playerCardCounts[pid] }} cards{{ currentDealer === pid ? ' · D' : '' }}</span>
+                                    <span v-if="blackQueensPlayed.QC === pid" style="font-size: 16px; color: #1f2937; background: white; padding: 2px 6px; border-radius: 4px;">♣</span>
+                                    <span v-if="blackQueensPlayed.QS === pid" style="font-size: 16px; color: #1f2937; background: white; padding: 2px 6px; border-radius: 4px;">♠</span>
+                                    <span>⭐</span>
+                                    <span style="color: #fbbf24;">{{ playerStars[pid] }}</span>
+                                    <span v-if="showRoundPoints && roundPoints[pid] > 0" class="points-display">{{ roundPoints[pid] }}pts</span>
+                                </div>
+
+                                <!-- Cards (shown after badge for players 3 and 4) -->
+                                <div v-if="!shouldShowCardsFirst(pid)" class="player-card-stack" :style="{
+                                    display: 'flex',
+                                    flexDirection: getOrientation(pid) === 'horizontal' ? 'row' : 'column',
+                                    gap: '4px',
+                                    alignItems: 'center',
+                                    position: 'relative'
+                                }">
+                                    <div v-for="(_, i) in playerCardCounts[pid]" :key="i" :style="{
+                                        transform: getCardRotation(pid),
+                                        position: 'relative',
+                                        marginLeft: getOrientation(pid) === 'horizontal' && i > 0 ? '-45px' : '0',
+                                        marginTop: getOrientation(pid) === 'vertical' && i > 0 ? '-70px' : '0'
+                                    }">
+                                        <div class="card face-down">
+                                            <div class="card-back-border"></div>
+                                            <div class="card-back-text">BUCK</div>
+                                            <div v-if="currentDealer === pid && i === 0" class="dealer-badge" :style="{ bottom: getOrientation(pid) === 'vertical' ? '-40px' : 'auto', top: getOrientation(pid) === 'vertical' ? 'auto' : '-12px', left: getOrientation(pid) === 'vertical' ? '50%' : 'auto', right: getOrientation(pid) === 'vertical' ? 'auto' : '-12px', transform: getOrientation(pid) === 'vertical' ? 'translateX(-50%)' : 'none' }">D</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Center Playing Area -->
+                        <div class="trick-area">
+                            <!-- Points Total in Center -->
+                            <div v-if="showRoundPoints && currentTrickPoints > 0" class="trick-points" style="position: absolute; z-index: 1; background: linear-gradient(135deg, #1f2937 0%, #374151 100%); border: 3px solid #eab308; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4);">
+                                <div style="font-size: 22px; font-weight: bold; color: #fbbf24; line-height: 1;">
+                                    {{ currentTrickPoints }}
+                                </div>
+                                <div style="font-size: 9px; color: #9ca3af; margin-top: 2px; font-weight: 600;">
+                                    POINTS
+                                </div>
+                            </div>
+                            
+                            <!-- Cards positioned in cross pattern -->
+                            <div v-for="(play, idx) in centerCards" :key="play.playerId + '-' + play.card + '-' + idx"
+                                 class="trick-play" :data-position="getDisplayPosition(play.playerId)">
+                                <div class="card face-up card-entering" :class="{ 'leading-card': leadingPlayer === play.playerId }">
+                                    <div :class="['card-rank', getSuitColor(play.card)]" style="text-align: left;">
+                                        {{ parseCard(play.card).displayRank }}
+                                    </div>
+                                    <div :class="['card-suit', getSuitColor(play.card)]">
+                                        {{ parseCard(play.card).displaySuit }}
+                                    </div>
+                                    <div :class="['card-rank-bottom', getSuitColor(play.card)]" style="text-align: right;">
+                                        {{ parseCard(play.card).displayRank }}
+                                    </div>
+                                </div>
+                                <div class="card-entering trick-label" style="background: #1f2937; color: white; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: bold;">
+                                    P{{ play.playerId }} {{ endgameActive ? '(Pos ' + getDisplayPosition(play.playerId) + ')' : '' }}
+                                    <span v-if="leadingPlayer === play.playerId">{{ currentTrickWinner !== null ? ' · Won' : ' · Winning' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Human Player Area (bottom) -->
+                        <div class="hand-area" :data-player="playerId" data-position="3">
+                            <!-- Golden divider -->
+                            <div style="height: 2px; background: linear-gradient(90deg, transparent 0%, #eab308 50%, transparent 100%); opacity: 0.5; margin-bottom: 2px;"></div>
+                            <div style="height: 1px; background: linear-gradient(90deg, transparent 0%, #fde047 50%, transparent 100%);"></div>
+                            <div class="hand-guidance" style="height: 20px;" aria-live="polite">
+                                <span v-if="beginnerMode">{{ handGuidance }}</span>
+                            </div>
+
+                            <div class="hand-body" style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+                                <!-- Hand of cards -->
+                                <div class="hand-cards">
+                                    <button v-for="card in myHand" :key="card" type="button" class="card face-up hand-card"
+                                            :disabled="!canPlayCard(card)"
+                                            :class="{ clickable: canPlayCard(card), unplayable: beginnerMode && isMyTurn && !canPlayCard(card) }"
+                                            :aria-label="parseCard(card).displayRank + parseCard(card).displaySuit"
+                                            @click="playCard(card)">
+                                        <span v-if="canPlayCard(card)" class="hover-highlight pulse-animation" aria-hidden="true"></span>
+                                        <span :class="['card-rank', getSuitColor(card)]" style="text-align: left;">
+                                            {{ parseCard(card).displayRank }}
+                                        </span>
+                                        <span :class="['card-suit', getSuitColor(card)]">
+                                            {{ parseCard(card).displaySuit }}
+                                        </span>
+                                        <span :class="['card-rank-bottom', getSuitColor(card)]" style="text-align: right;">
+                                            {{ parseCard(card).displayRank }}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Player info -->
+                                <div class="hand-info">
+                                    <div style="display: flex; align-items: center; gap: 8px; background: #1f2937; padding: 8px 16px; border-radius: 17px; color: white; font-size: 13px; font-weight: bold;">
+                                        <span>👤</span>
+                                        <span :class="{'seat-display-name self-display-name': playerNames[playerId]}" :title="playerNames[playerId]">
+                                            You · {{ playerName(playerId) }}
+                                        </span>
+                                        <span v-if="currentDealer === playerId" aria-label="Dealer">D</span>
+                                        <span v-if="blackQueensPlayed.QC === playerId" style="font-size: 16px; color: #1f2937; background: white; padding: 2px 6px; border-radius: 4px;">♣</span>
+                                        <span v-if="blackQueensPlayed.QS === playerId" style="font-size: 16px; color: #1f2937; background: white; padding: 2px 6px; border-radius: 4px;">♠</span>
+                                        <span>⭐</span>
+                                        <span style="color: #fbbf24;">{{ playerStars[playerId] }}</span>
+                                        <span v-if="showRoundPoints && roundPoints[playerId] > 0" class="points-display">{{ roundPoints[playerId] }}pts</span>
+                                    </div>
+                                    <div v-if="beginnerMode && connected && remainingSuitCounts" class="suit-counter">
+                                        <span>Left in all hands</span>
+                                        <span><span aria-hidden="true">♣</span> Clubs <strong>{{ remainingSuitCounts.C }}</strong></span>
+                                        <span><span aria-hidden="true">♠</span> Spades <strong>{{ remainingSuitCounts.S }}</strong></span>
+                                        <span><span aria-hidden="true">♥</span> Hearts <strong>{{ remainingSuitCounts.H }}</strong></span>
+                                        <span>Trump <strong>{{ remainingSuitCounts.TRUMP }}</strong></span>
+                                    </div>
+                                    <div v-else class="hand-sort-hint" style="background: rgba(31, 41, 55, 0.75); color: white; padding: 8px 16px; border-radius: 5px; font-size: 11px;">
+                                        Your hand is sorted: ♠ ♥ ♣ then Trump cards
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+
+                        <!-- Statistics Panel -->
+                    </div>
+
+                    <!-- Bottom instruction bar -->
+                    <div class="table-instructions" style="background: #1f2937; color: white; padding: 12px; text-align: center; font-size: 12px;">
+                        Click on a card to play it • Cards must follow suit if possible • Trump suit: All Queens, Jacks, and Diamonds
+                    </div>
+
+                    <!-- Solo Decision Dialog (for human player) -->
+                    <div v-if="waitingForSoloDecision" class="popup-overlay solo-overlay">
+                        <div class="popup-content solo-dialog">
+                            <div class="popup-header">
+                                <div class="popup-title">You have both black queens</div>
+                            </div>
+                            <div class="popup-body">
+                                <p class="popup-note">Play alone against the other three players, or announce both queens to partner with the first other player to win a trick.</p>
+                            </div>
+                            <div class="popup-actions">
+                                <button class="popup-button" :disabled="tablePaused || !connected" @click="makeSoloDecision(true)" style="background: #b91c1c;">Play Solo</button>
+                                <button class="popup-button" :disabled="tablePaused || !connected" @click="makeSoloDecision(false)" style="background: #1d4ed8;">Announce Solo</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `
+        }).mount('#app');
+    </script>
+</body>
+</html>
