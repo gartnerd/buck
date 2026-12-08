@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 const { TRUMP_CARDS, CARD_VALUES, isTrumpCard, getCardSuit, getLeadingPlay } = require('./buck_card_rules');
 
 const BLACK_QUEENS = ['QC', 'QS'];

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 const TRUMP_CARDS = ['QC', 'QS', 'QH', 'QD', 'JC', 'JS', 'JH', 'JD', 'AD', 'TD', 'KD', '9D', '8D', '7D'];
 const REGULAR_SUITS = {
   C: ['AC', 'KC', 'TC', '9C', '8C', '7C'],

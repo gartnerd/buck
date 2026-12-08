@@ -5,7 +5,7 @@
   "scripts": {
     "start-web": "node server_with_neural_ai.js"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "dependencies": {
     "ws": "^8.14.2",
     "@tensorflow/tfjs": "^4.22.0",

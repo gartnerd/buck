@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Buck Card Game Heuristics Module
  * Implements expert strategies as guidance for neural network learning

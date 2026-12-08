@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 const WebSocket = require('ws');
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +25,8 @@ if (publicServer) {
     ['/', 'index.html'],
     ['/index.html', 'index.html'],
     ['/vue.global.prod.js', 'vue.global.prod.js'],
-    ['/rules_of_buck.txt', 'rules_of_buck.txt']
+    ['/rules_of_buck.txt', 'rules_of_buck.txt'],
+    ['/LICENSE', 'LICENSE']
   ]) {
     app.get(route, (req, res) => res.sendFile(path.join(__dirname, file)));
   }

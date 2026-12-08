@@ -188,3 +188,5 @@ Formal Rules of the Game of Buck
     10.1 The objective of the Q♣ + Q♠ partnership is to maximize the number of points won in each round.
 
     10.2 The objective of the opposing partnership is to maximize the number of points won in each round.
+
+SPDX-License-Identifier: GPL-3.0-only

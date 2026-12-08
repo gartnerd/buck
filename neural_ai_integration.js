@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Enhanced Neural AI Integration for Buck Card Game
  * Phase 2: Significantly improved reward shaping with emphasis on threshold awareness
