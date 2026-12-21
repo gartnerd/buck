@@ -158,11 +158,52 @@ function waitingForPlayers() {
   return tableMode !== 'solo' && clients.size < (HUMAN_SEATS[tableMode]?.length ?? 0);
 }
 
+// Planets and named moons of planets and dwarf planets.
+// https://ssd.jpl.nasa.gov/sats/discovery.html
+const AI_NAMES = [
+  'Mercury', 'Venus', 'Terra', 'Mars', 'Jupiter', 'Saturn', 'Uranus',
+  'Neptune', 'Moon', 'Adrastea', 'Aegaeon', 'Aegir', 'Aitne', 'Albiorix',
+  'Alvaldi', 'Amalthea', 'Ananke', 'Angrboda', 'Anthe', 'Aoede', 'Arche',
+  'Ariel', 'Atlas', 'Autonoe', 'Bebhionn', 'Beli', 'Belinda', 'Bergelmir',
+  'Bestla', 'Bianca', 'Caliban', 'Callirrhoe', 'Callisto', 'Calypso', 'Carme',
+  'Carpo', 'Chaldene', 'Charon', 'Cordelia', 'Cressida', 'Cupid', 'Cyllene',
+  'Daphnis', 'Deimos', 'Desdemona', 'Despina', 'Dia', 'Dione', 'Eggther',
+  'Eirene', 'Elara', 'Enceladus', 'Epimetheus', 'Erinome', 'Erriapus', 'Ersa',
+  'Euanthe', 'Eukelade', 'Eupheme', 'Euporie', 'Europa', 'Eurydome', 'Farbauti',
+  'Fenrir', 'Ferdinand', 'Fornjot', 'Francisco', 'Galatea', 'Ganymede', 'Geirrod',
+  'Gerd', 'Greip', 'Gridr', 'Gunnlod', 'Halimede', 'Harpalyke', 'Hati',
+  'Hegemone', 'Helene', 'Helike', 'Hermippe', 'Herse', 'Himalia', 'Hippocamp',
+  'Hydra', 'Hyperion', 'Hyrrokkin', 'Iapetus', 'Ijiraq', 'Io', 'Iocaste',
+  'Isonoe', 'Janus', 'Jarnsaxa', 'Juliet', 'Kale', 'Kallichore', 'Kalyke',
+  'Kari', 'Kerberos', 'Kiviuq', 'Kore', 'Laomedeia', 'Larissa', 'Leda',
+  'Loge', 'Lysithea', 'Mab', 'Margaret', 'Megaclite', 'Methone', 'Metis',
+  'Mimas', 'Miranda', 'Mneme', 'Mundilfari', 'Naiad', 'Narvi', 'Nereid',
+  'Neso', 'Nix', 'Oberon', 'Ophelia', 'Orthosie', 'Paaliaq', 'Pallene',
+  'Pan', 'Pandia', 'Pandora', 'Pasiphae', 'Pasithee', 'Perdita', 'Philophrosyne',
+  'Phobos', 'Phoebe', 'Polydeuces', 'Portia', 'Praxidike', 'Prometheus', 'Prospero',
+  'Proteus', 'Psamathe', 'Puck', 'Rhea', 'Rosalind', 'Sao', 'Setebos',
+  'Siarnaq', 'Sinope', 'Skathi', 'Skoll', 'Skrymir', 'Sponde', 'Stephano',
+  'Styx', 'Surtur', 'Suttungr', 'Sycorax', 'Tarqeq', 'Tarvos', 'Taygete',
+  'Telesto', 'Tethys', 'Thalassa', 'Thebe', 'Thelxinoe', 'Themisto', 'Thiazzi',
+  'Thrymr', 'Thyone', 'Titan', 'Titania', 'Trinculo', 'Triton', 'Umbriel',
+  'Valetudo', 'Ymir', 'Dysnomia', 'Hiʻiaka', 'Namaka'
+].filter(name => name.length <= 5);
+
 function createGameState(mode) {
   const humanSeats = mode === 'training' ? [] : HUMAN_SEATS[mode] ?? HUMAN_SEATS.solo;
   const players = Object.fromEntries(PLAYER_IDS.map(id => [id, {
     id, hand: [], stars: 0, isAI: !humanSeats.includes(id)
   }]));
+
+  if (mode && mode !== 'training' && humanSeats.length < PLAYER_IDS.length) {
+    const available = [...AI_NAMES];
+    for (const player of Object.values(players)) {
+      if (player.isAI) {
+        const index = Math.floor(Math.random() * available.length);
+        player.displayName = available.splice(index, 1)[0];
+      }
+    }
+  }
 
   return {
     players,
@@ -1206,7 +1247,8 @@ function sendSocket(ws, message) {
 }
 
 function getPlayerNames() {
-  const namedSeats = [...seatTokens.values()].filter(seat => seat.displayName);
+  const namedSeats = [...Object.values(gameState.players), ...seatTokens.values()]
+    .filter(seat => seat.displayName);
   return Object.fromEntries(namedSeats.map(seat => [seat.id, seat.displayName]));
 }
 
@@ -1247,12 +1289,28 @@ function resetTable() {
   broadcastTableStatus();
 }
 
+const HUMAN_NAMES = [
+  'Alex', 'Amelia', 'Ava', 'Benjamin', 'Charlotte', 'Daniel', 'Ella', 'Emma',
+  'Ethan', 'Grace', 'Henry', 'Isabella', 'Jack', 'James', 'Leo', 'Liam',
+  'Lucas', 'Maya', 'Mia', 'Noah', 'Oliver', 'Olivia', 'Sam', 'Sophia',
+  'David', 'Bern', 'Laur', 'Bruce', 'Wayne', 'Mike', 'Kath', 'Maddy'
+];
+
+function randomHumanName() {
+  const taken = Object.values(getPlayerNames()).map(name => name.toLowerCase());
+  const available = HUMAN_NAMES.filter(name => !taken.includes(name.toLowerCase()));
+  return available[Math.floor(Math.random() * available.length)];
+}
+
 function joinTable(ws, { mode = 'solo', token }) {
   if (clients.get(ws.playerId) === ws) return;
   if (typeof mode !== 'string' || !Object.hasOwn(HUMAN_SEATS, mode)) return;
 
   const error = message => sendSocket(ws, { type: 'JOIN_ERROR', message });
-  if (tableMode && mode !== tableMode) return error('This server already has a table in another mode.');
+  const gameInProgress = 'Game already in progress.\nPlease try again later.';
+  if (tableMode && mode !== tableMode) {
+    return error(gameState.roundNumber > 0 ? gameInProgress : 'This server already has a table in another mode.');
+  }
 
   const resumedSeat = typeof token === 'string' ? seatTokens.get(token) : undefined;
   if (token !== undefined && !resumedSeat) {
@@ -1261,7 +1319,7 @@ function joinTable(ws, { mode = 'solo', token }) {
   const availableSeats = HUMAN_SEATS[mode];
   const reservedIds = new Set([...seatTokens.values()].map(seat => seat.id));
   const playerId = resumedSeat?.id ?? availableSeats.find(id => !reservedIds.has(id));
-  if (!playerId) return error('All seats are reserved. Reconnect from your original tab to reclaim your seat.');
+  if (!playerId) return error(gameInProgress);
 
   if (tableMode === null) {
     tableMode = mode;
@@ -1271,7 +1329,7 @@ function joinTable(ws, { mode = 'solo', token }) {
   clearTimeout(idleTimer);
   const oldSocket = clients.get(playerId);
   const seatToken = resumedSeat ? token : randomUUID();
-  if (!resumedSeat) seatTokens.set(seatToken, { id: playerId, displayName: '' });
+  if (!resumedSeat) seatTokens.set(seatToken, { id: playerId, displayName: randomHumanName() });
   ws.playerId = playerId;
   ws.seatToken = seatToken;
   clients.set(playerId, ws);
