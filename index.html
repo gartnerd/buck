@@ -284,7 +284,7 @@
             margin-top: 10px;
         }
 
-        .solo-overlay { z-index: 1000; }
+        .solo-overlay { background: rgba(0, 0, 0, 0.5); z-index: 1000; }
         .solo-dialog { max-width: 500px; }
         .solo-dialog .popup-actions { flex-direction: column; }
         .solo-dialog .popup-actions .popup-button { flex: none; width: 100%; }
@@ -397,6 +397,22 @@
             border: 1px solid #68745c;
             border-radius: 12px;
             background: #1f2937;
+        }
+
+        .lobby-alert {
+            padding: 14px;
+            border-radius: 8px;
+            background: #fde68a;
+            color: #422006;
+            text-align: center;
+            white-space: pre-line;
+            font-size: 17px;
+            line-height: 1.4;
+        }
+
+        .lobby-alert::first-line {
+            font-size: 21px;
+            font-weight: 800;
         }
 
         .ready-banner {
@@ -842,6 +858,8 @@
             background: rgba(45, 122, 79, 0.1);
         }
 
+        .trick-label, .last-trick-panel li { overflow-wrap: anywhere; text-align: center; }
+        .trick-label { max-width: 100px; }
         .trick-play { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; }
         .trick-area .card {
             --trick-card-height: clamp(48px, calc(96px - (350px - var(--trick-diameter)) * 0.36), 96px);
@@ -1044,6 +1062,7 @@
                     showRoundPoints: true,
                     showTrumpGuide: false,
                     beginnerMode: false,
+                    regularRoundResults: false,
                     roundResult: null,
                     showLastTrick: false,
                     playerPositionMap: {1: 1, 2: 2, 3: 3, 4: 4}
@@ -1052,6 +1071,7 @@
             mounted() {
                 try {
                     this.beginnerMode = localStorage.getItem('buck.beginnerMode') === 'true';
+                    this.regularRoundResults = localStorage.getItem('buck.regularRoundResults') === 'true';
                 } catch {
                     // The preference still works for this session without storage.
                 }
@@ -1077,6 +1097,9 @@
                 socket?.close();
             },
             computed: {
+                roundResultsEnabled() {
+                    return this.beginnerMode || this.regularRoundResults;
+                },
                 isReady() {
                     return this.readySeats.includes(this.playerId);
                 },
@@ -1287,6 +1310,11 @@
                     if (this.displayName !== (this.playerNames[this.playerId] ?? '')) {
                         this.ws.send(JSON.stringify({ type: 'SET_DISPLAY_NAME', name: this.displayName }));
                     }
+                },
+
+                formatPlayerNames(content) {
+                    return content.replace(/\bPlayers? ([1-4])(?: & ([1-4]))?\b/g, (_, first, second) =>
+                        second ? this.playerName(first) + ' & ' + this.playerName(second) : this.playerName(first));
                 },
 
                 playerName(id) {
@@ -1520,12 +1548,12 @@
                             const decisionPlayerId = parseInt(content);
                             if (decisionPlayerId === this.playerId) {
                                 this.waitingForSoloDecision = true;
-                                this.statusMessage = '⚠️ You have both black Queens! Choose: Play Solo or Announce Solo';
+                                this.statusMessage = '⚠️ You have both black Queens! Choose: Play Solo or Announce Hochzeit';
                             }
                             break;
 
                         case 'ROUND_RESULT':
-                            if (this.beginnerMode) {
+                            if (this.roundResultsEnabled) {
                                 this.roundResult = JSON.parse(content);
                             }
                             break;
@@ -1583,12 +1611,12 @@
                             }
 
                             if (!content.includes('wins the trick')) {
-                                this.statusMessage = content;
+                                this.statusMessage = this.formatPlayerNames(content);
                             }
                             break;
 
                         case 'INFO':
-                            this.statusMessage = content;
+                            this.statusMessage = this.formatPlayerNames(content);
                             break;
                     }
                 },
@@ -1610,9 +1638,19 @@
                         (!this.beginnerMode || !this.followingCards.length || this.followingCards.includes(card));
                 },
 
+                toggleRoundResults() {
+                    this.regularRoundResults = !this.regularRoundResults;
+                    if (!this.roundResultsEnabled) this.clearRoundResult();
+                    try {
+                        localStorage.setItem('buck.regularRoundResults', String(this.regularRoundResults));
+                    } catch {
+                        // Keep the preference for this session when storage is unavailable.
+                    }
+                },
+
                 toggleBeginnerMode() {
                     this.beginnerMode = !this.beginnerMode;
-                    if (!this.beginnerMode) this.clearRoundResult();
+                    if (!this.roundResultsEnabled) this.clearRoundResult();
                     this.showLastTrick = false;
                     try {
                         localStorage.setItem('buck.beginnerMode', String(this.beginnerMode));
@@ -1814,10 +1852,10 @@
                                     @click="pendingMode = seatSession?.mode ?? pendingMode; connectWebSocket()">Reconnect</button>
                         </template>
                         <template v-else-if="!tableMode">
+                            <p v-if="lobbyMessage" class="lobby-alert" role="alert">{{ lobbyMessage }}</p>
                             <button type="button" class="popup-button" :disabled="joinPending" @click="joinTable('solo')">Play against AI</button>
                             <button v-for="(label, mode) in multiplayerOptions" :key="mode" type="button"
                                     class="beginner-button" :disabled="joinPending" @click="joinTable(mode)">{{ label }}</button>
-                            <p v-if="lobbyMessage" role="alert">{{ lobbyMessage }}</p>
                         </template>
                         <template v-else>
                             <h2 v-if="tableMode !== 'solo'">{{ multiplayerOptions[tableMode] }}</h2>
@@ -1838,7 +1876,7 @@
                             </section>
                             <ol v-if="tableMode !== 'solo'" class="lobby-seats">
                                 <li v-for="id in [1, 2, 3, 4]" :key="id">
-                                    <span>Player {{ id }}{{ playerNames[id] ? ' · ' + playerNames[id] : '' }}{{ id === playerId ? ' (you)' : '' }}</span>
+                                    <span>{{ playerName(id) }}{{ id === playerId ? ' (you)' : '' }}</span>
                                     <strong>{{ !humanSeats.includes(id) ? 'AI' : readySeats.includes(id) ? 'Ready' : connectedSeats.includes(id) ? 'Joined' : 'Open' }}</strong>
                                 </li>
                             </ol>
@@ -2011,7 +2049,7 @@
                             <h1>Buck Card Game</h1>
                             <div class="table-score" style="display: flex; align-items: center; gap: 8px; background: #374151; padding: 8px 16px; border-radius: 17px;">
                                 <span>⭐</span>
-                                <span style="font-weight: 600;">Player {{ playerId }}: {{ playerStars[playerId] }}/10 Stars</span>
+                                <span style="font-weight: 600;">{{ playerName(playerId) }}: {{ playerStars[playerId] }}/10 Stars</span>
                             </div>
                         </div>
                         <div class="beginner-controls">
@@ -2105,6 +2143,10 @@
                                         :aria-pressed="beginnerMode" @click="toggleBeginnerMode">
                                     Beginner Mode {{ beginnerMode ? 'On' : 'Off' }}
                                 </button>
+                                <button v-if="!beginnerMode" type="button" class="beginner-button" aria-label="Round Results"
+                                        :aria-pressed="regularRoundResults" @click="toggleRoundResults">
+                                    Round Results {{ regularRoundResults ? 'On' : 'Off' }}
+                                </button>
                                 <button v-if="beginnerMode" type="button" class="beginner-button"
                                         :disabled="!lastTrick" :aria-expanded="showLastTrick"
                                         aria-controls="last-trick-panel" @click="showLastTrick = !showLastTrick; if (compactTableTools) showTrumpGuide = false">
@@ -2123,7 +2165,7 @@
                                     <strong :class="getSuitColor(play.card)">
                                         {{ parseCard(play.card).displayRank }}{{ parseCard(play.card).displaySuit }}
                                     </strong>
-                                    <div>{{ play.playerId === playerId ? 'You' : 'P' + play.playerId }}</div>
+                                    <div>{{ play.playerId === playerId ? 'You' : playerName(play.playerId) }}</div>
                                 </li>
                             </ol>
                             <button type="button" class="beginner-button compact-panel-close" @click="showLastTrick = false">Close</button>
@@ -2330,7 +2372,7 @@
                                     </div>
                                 </div>
                                 <div class="card-entering trick-label" style="background: #1f2937; color: white; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: bold;">
-                                    P{{ play.playerId }} {{ endgameActive ? '(Pos ' + getDisplayPosition(play.playerId) + ')' : '' }}
+                                    {{ playerName(play.playerId) }} {{ endgameActive ? '(Pos ' + getDisplayPosition(play.playerId) + ')' : '' }}
                                     <span v-if="leadingPlayer === play.playerId">{{ currentTrickWinner !== null ? ' · Won' : ' · Winning' }}</span>
                                 </div>
                             </div>
@@ -2414,7 +2456,7 @@
                             </div>
                             <div class="popup-actions">
                                 <button class="popup-button" :disabled="tablePaused || !connected" @click="makeSoloDecision(true)" style="background: #b91c1c;">Play Solo</button>
-                                <button class="popup-button" :disabled="tablePaused || !connected" @click="makeSoloDecision(false)" style="background: #1d4ed8;">Announce Solo</button>
+                                <button class="popup-button" :disabled="tablePaused || !connected" @click="makeSoloDecision(false)" style="background: #1d4ed8;">Announce Hochzeit</button>
                             </div>
                         </div>
                     </div>
